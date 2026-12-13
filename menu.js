@@ -14,7 +14,7 @@ const menuLaneOffsets = [-309, -103, 103, 309];
 const menuDemoMoves = new Set(["wind", "chirp", "joke", "burp"]);
 
 function resetMenuDemo() {
-  resetRound();
+  resetRound(arenas[0]);
   menuDemoIndex = (menuDemoIndex + 1) % fighters.length;
   team = menuFormations.flatMap((formation, side) => formation.map((id, lane) => {
     const actor = makeFighter(side, (id + menuDemoIndex) % fighters.length);

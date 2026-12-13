@@ -3,8 +3,8 @@
 const arenas = [
   { name: "Подвал", file: "arena-retro.png" },
   { name: "Дача баширова", file: "arena-dacha.png", wall: ["#302725", "#554033", "#8b6651", "#72573f"] },
-  { name: "Забегаловка", file: "arena-university.png", floorLine: 258 / 417, wall: ["#3a4750", "#647785", "#a4b7c0", "#8298a7"] },
-  { name: "Лицей 1", file: "arena-lyceum.png", floorLine: 267 / 417, wall: ["#443845", "#73636d", "#b8a594", "#927c70"] },
+  { name: "Забегаловка", file: "arena-university.png", floorLine: 258 / 417, battleZoom: .42, wall: ["#3a4750", "#647785", "#a4b7c0", "#8298a7"] },
+  { name: "Лицей 1", file: "arena-lyceum.png", floorLine: 267 / 417, battleZoom: .39, wall: ["#443845", "#73636d", "#b8a594", "#927c70"] },
   { name: "Зига", file: "arena-village.png", wall: ["#332522", "#684d37", "#a8865c", "#8a6c4a"] },
 ];
 let selectedArena = 0;
@@ -20,6 +20,6 @@ function drawArena(requestedIndex) {
   const image = arenaImages[index];
   if (!image.complete || !image.naturalWidth) return;
   const { floorLine = 860 / 1082 } = arenas[index];
-  const backdropHeight = 1082;
+  const backdropHeight = 1082 * arenaWidth / baseArenaWidth;
   ctx.drawImage(image, 0, Math.round(ground - floorLine * backdropHeight), arenaWidth, backdropHeight);
 }

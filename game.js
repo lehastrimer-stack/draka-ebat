@@ -6,7 +6,8 @@ const ctx = canvas.getContext("2d");
 const speechBubbles = [...document.querySelectorAll(".speech")];
 const viewWidth = 1200;
 const viewHeight = 500;
-const arenaWidth = 2280;
+const baseArenaWidth = 2280;
+let arenaWidth = baseArenaWidth;
 const wall = 122;
 const ground = 404;
 const camera = { x: arenaWidth / 2, zoom: 1, groundY: ground };
@@ -162,12 +163,14 @@ function makeFighter(index, id = lineup[index]) {
   };
 }
 
-function resetRound() {
+function resetRound(arena = arenas[selectedArena]) {
+  const zoom = arena.battleZoom ?? 1;
+  arenaWidth = baseArenaWidth / zoom;
   team = [makeFighter(0), makeFighter(1)];
   resetRosterMoves();
   resetRoundEffects();
   fatality = null;
-  Object.assign(camera, { x: arenaWidth / 2, zoom: 1, groundY: ground });
+  Object.assign(camera, { x: arenaWidth / 2, zoom, groundY: ground });
   time = 60;
   callTime = 0;
   effects = [];
@@ -936,8 +939,10 @@ function updateCamera(dt) {
   const right = Math.max(a.x, b.x);
   const span = right - left;
   const minZoom = viewWidth / arenaWidth;
-  const fit = clamp(viewWidth / (span + 224), minZoom, 1);
-  const maxZoom = fatality?.hero === 2 ? 1 - .18 * Math.sin(progress(fatality.t, taxiFinisher.hit - .13, taxiFinisher.hit + .68) * Math.PI) : 1;
+  const arenaZoom = baseArenaWidth / arenaWidth;
+  const fit = clamp(viewWidth / (span + 224), minZoom, arenaZoom);
+  const taxiZoom = fatality?.hero === 2 ? 1 - .18 * Math.sin(progress(fatality.t, taxiFinisher.hit - .13, taxiFinisher.hit + .68) * Math.PI) : 1;
+  const maxZoom = arenaZoom * taxiZoom;
   const desiredZoom = clamp(viewWidth / (span + 520), minZoom, maxZoom);
   const zoomSpeed = desiredZoom < camera.zoom ? 9 : 3.8;
   camera.zoom = Math.min(fit, camera.zoom + (desiredZoom - camera.zoom) * (1 - Math.exp(-zoomSpeed * dt)));
@@ -948,7 +953,7 @@ function updateCamera(dt) {
   const desiredX = (left + right) / 2;
   camera.x = clamp(camera.x + (desiredX - camera.x) * (1 - Math.exp(-8 * dt)), minX, Math.max(minX, maxX));
   const jump = Math.max(a.y, b.y);
-  const desiredGround = ground - (1 - camera.zoom) * 37 + jump * camera.zoom * .31;
+  const desiredGround = ground - (1 - camera.zoom / arenaZoom) * 37 + jump * camera.zoom * .31;
   camera.groundY += (desiredGround - camera.groundY) * (1 - Math.exp(-6 * dt));
 }
 
