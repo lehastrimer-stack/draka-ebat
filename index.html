@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10081e">
+  <title>Драка ебать</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="arcade.css">
+  <script defer src="fatality.js"></script>
+  <script defer src="roster-moves.js"></script>
+  <script defer src="roster-fatality.js"></script>
+  <script defer src="round-effects.js"></script>
+  <script defer src="locations.js"></script>
+  <script defer src="selection.js"></script>
+  <script defer src="menu-beats.js"></script>
+  <script defer src="music.js"></script>
+  <script defer src="menu.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <header class="topbar" id="game-topbar" hidden>
+    <div class="wrap top-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">Д</span> ДРАКА <span>ЕБАТЬ</span></div>
+    </div>
+  </header>
+  <main id="main-menu" class="main-menu" aria-labelledby="menu-title">
+    <div class="menu-arena" id="menu-arena" aria-hidden="true"></div>
+    <div class="menu-content">
+      <div class="menu-title-group" id="menu-title-group">
+        <p>АРКАДНЫЙ ФАЙТИНГ</p>
+        <h1 id="menu-title"><span>ДРАКА</span><strong>ЕБАТЬ</strong></h1>
+      </div>
+      <nav class="menu-nav" aria-label="Главное меню">
+        <button type="button" class="menu-button primary" data-menu-mode="cpu">Одиночный бой</button>
+        <button type="button" class="menu-button" data-menu-mode="local">На двоих</button>
+        <button type="button" class="menu-button" id="show-controls">Управление</button>
+      </nav>
+    </div>
+  </main>
+  <main class="wrap" id="game-screen" hidden>
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <div class="eyebrow"><span></span> АРКАДНЫЙ ФАЙТИНГ</div>
+        <h1 id="title">ДРАКА <em>ЕБАТЬ</em></h1>
+      </div>
+      <div class="modes" aria-label="Режим игры">
+        <button type="button" data-mode="cpu" aria-pressed="true">Против бота</button>
+        <button type="button" data-mode="local" aria-pressed="false">На двоих</button>
+      </div>
+    </section>
+    <section class="stage" id="stage" aria-label="Бой на арене">
+      <div class="hud">
+        <div class="fighter-hud left">
+          <img src="assets/bashik-retro-portrait.png" alt="">
+          <div class="vitals">
+            <div class="name"><b id="left-name">БАШИК</b> <span id="left-role">P1</span></div>
+            <div class="health" id="left-hp" role="progressbar" aria-label="Здоровье Башика" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+            <div class="wins" id="left-wins" aria-label="Победы Башика"><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="clock"><strong id="timer">60</strong><small id="round">РАУНД 01</small></div>
+        <div class="fighter-hud right">
+          <img src="assets/goshan-retro-portrait.png" alt="">
+          <div class="vitals">
+            <div class="name"><b id="right-name">ГОШАН</b> <span id="right-role">БОТ</span></div>
+            <div class="health" id="right-hp" role="progressbar" aria-label="Здоровье Гошана" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+            <div class="wins" id="right-wins" aria-label="Победы Гошана"><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+      <div class="ring" id="game-ring">
+        <canvas id="ring" width="480" height="200" aria-label="Арена «Подвал»"></canvas>
+        <div class="speech-layer" aria-hidden="true"><span class="speech" hidden></span><span class="speech" hidden></span></div>
+        <div class="fight-call" id="fight-call" aria-live="polite"></div>
+        <div class="overlay" id="overlay">
+          <div class="overlay-kicker" id="overlay-kicker">РАУНД 01</div>
+          <div class="overlay-title" id="overlay-title">ГОТОВ К БОЮ?</div>
+          <div class="overlay-actions">
+            <button type="button" class="cta" id="start">Начать бой <span aria-hidden="true">↵</span></button>
+            <button type="button" class="pause-exit" id="pause-exit" hidden>Главное меню</button>
+          </div>
+        </div>
+      </div>
+      <div class="stage-foot">
+        <div class="arena-label"><span></span> АРЕНА <b id="arena-name">ПОДВАЛ</b></div>
+        <button type="button" class="plain" id="choose"><span aria-hidden="true">◈</span> Бойцы и арена</button>
+        <button type="button" class="plain pause" id="pause" disabled><span aria-hidden="true">Ⅱ</span> Пауза <kbd>ESC</kbd></button>
+        <button type="button" class="plain pause" id="skip-fatality" hidden>Пропустить <kbd>ESC</kbd></button>
+      </div>
+    </section>
+    <div class="touch" id="touch" aria-label="Сенсорное управление" hidden></div>
+    <section class="guide" aria-labelledby="moves-title">
+      <div class="guide-head"><h2 id="moves-title">ПРИЁМЫ БОЙЦОВ</h2><span>Матч до двух побед. Фаталити после решающего нокаута.</span></div>
+      <div class="cards" id="cards"></div>
+      <p class="kick-tip">Чтобы ударить с воздуха, нажми клавишу удара ногой в прыжке. Для подсечки удерживай блок.</p>
+    </section>
+  </main>
+  <div class="audio-controls">
+    <button class="sound plain" id="sound" type="button" aria-pressed="true"><span aria-hidden="true">♪</span> <span id="sound-label">Звук вкл.</span></button>
+    <label for="volume">Громкость</label>
+    <input type="range" id="volume" min="0" max="100" value="60">
+    <output id="volume-value" for="volume">60%</output>
+  </div>
+  <audio id="menu-track" src="assets/menu-theme.mp3" preload="auto" loop></audio>
+  <dialog id="controls-dialog" class="selection controls-dialog" aria-labelledby="controls-title">
+    <header class="selection-head">
+      <h2 id="controls-title">УПРАВЛЕНИЕ</h2>
+      <form method="dialog"><button class="selection-close" aria-label="Закрыть управление">×</button></form>
+    </header>
+    <table class="controls-table">
+      <thead><tr><th scope="col">Действие</th><th scope="col">Игрок 1</th><th scope="col">Игрок 2</th></tr></thead>
+      <tbody id="controls-rows"></tbody>
+    </table>
+    <p>Удар ногой в прыжке бьёт с воздуха. С зажатым блоком получается подсечка.</p>
+    <p><kbd>Esc</kbd> — пауза. Приёмы и пассивки выбранных бойцов указаны под ареной.</p>
+  </dialog>
+  <dialog id="selection" class="selection" aria-labelledby="selection-title">
+    <header class="selection-head">
+      <h2 id="selection-title">БОЙЦЫ И АРЕНА</h2>
+      <button type="button" class="selection-close" id="selection-close" aria-label="Закрыть выбор">×</button>
+    </header>
+    <div class="modes selection-modes" aria-label="Режим игры">
+      <button type="button" data-draft-mode="cpu" aria-pressed="true">Против бота</button>
+      <button type="button" data-draft-mode="local" aria-pressed="false">На двоих</button>
+    </div>
+    <div class="matchup" id="matchup" role="group" aria-label="Кого выбрать"></div>
+    <div class="roster" id="roster" role="group" aria-label="Список бойцов"></div>
+    <h3 id="arena-heading">Арена</h3>
+    <div class="arena-picks" id="arena-picks" role="group" aria-labelledby="arena-heading"></div>
+    <footer class="selection-foot">
+      <p id="selection-status" role="status"></p>
+      <button type="button" class="cta" id="selection-start">Начать бой <span aria-hidden="true">↵</span></button>
+    </footer>
+  </dialog>
+</body>
+</html>
