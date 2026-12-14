@@ -148,6 +148,15 @@ function squadStrikeTarget(actor) {
   return { ...nearest, x: actor.x - actor.face * arenaWidth * 2, y: 0, life: 100, guard: false, action: null, ghost: true };
 }
 
+// Прыжок, бургер или таран летят по своей линии: задевают только врага на ней.
+function squadFlightTarget(actor) {
+  const inLane = team.filter((enemy) => enemy.side !== actor.side && enemy.life > 0 &&
+    Math.abs(enemy.lane - actor.lane) < squadLaneReach);
+  if (inLane.length) return inLane.reduce((a, b) => Math.abs(a.x - actor.x) <= Math.abs(b.x - actor.x) ? a : b);
+  const nearest = squadTarget(actor) ?? team.find(({ side }) => side !== actor.side);
+  return { ...nearest, x: -1e5, ghost: true };
+}
+
 function squadControl(actor, target, dt) {
   if (actor.life <= 0 || !target) return squadIdleControl;
   if (actor.control === "bot") {
@@ -232,8 +241,9 @@ function updateSquad(dt) {
     for (const actor of team) {
       const target = squadTarget(actor) ?? team.find(({ side }) => side !== actor.side);
       const control = squadControl(actor, target, dt);
+      const flightTarget = actor.flight ? squadFlightTarget(actor) : target;
       const stepping = moveSquadLane(actor, control, dt);
-      tagSquadLane(actor.lane, () => updateFighter(actor, target, control, dt));
+      tagSquadLane(actor.lane, () => updateFighter(actor, flightTarget, control, dt));
       if (stepping && !actor.walking && !actor.y) {
         actor.walking = actor.face;
         actor.stride = (actor.stride + dt * 2.3) % 1;
@@ -274,7 +284,7 @@ function updateSquad(dt) {
   for (const item of particles) item.lane ??= nearestLane(item.x);
   for (const shot of projectiles) shot.lane ??= shot.target?.lane ?? nearestLane(shot.x);
   updateHud();
-  const sliding = team.some((actor) => actor.life <= 0 && actor.slide);
+  const sliding = team.some((actor) => (actor.life <= 0 && actor.slide) || (actor.life > 0 && actor.flight?.move.kind === "chair-ram"));
   if (!grapple && !sliding && (time <= 0 || !squadSideAlive(0) || !squadSideAlive(1))) finishSquadRound();
   else if (state === "fight" && !grapple) updatePassives(dt);
 }

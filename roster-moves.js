@@ -254,7 +254,8 @@ function rosterPose(actor) {
   if (actor.action?.move.kind === "burger" && !actor.action.fired) {
     return { image: extraPoses["igor-retro-eat"], size: [.5, 283] };
   }
-  if (actor.flight?.move.kind === "burger") return { name: "burger", image: attackSprites[actor.id].burger };
+  const flightKind = actor.flight?.move.kind;
+  if (flightKind === "burger" || flightKind === "chair-ram") return { name: flightKind, image: attackSprites[actor.id][flightKind] };
   if (actor.flight) return { image: extraPoses["abdullin-retro-pounce-air"], size: [.5, 214] };
   if (grapple?.actor === actor) {
     const { kind } = grapple.move;

@@ -73,6 +73,14 @@ const fighters = [
       { kind: "bigerek", name: "Бигерек", desc: "Выпивает йогурт и выпускает облако на 10 секунд. Оно замедляет и понемногу отнимает HP", icon: "✣", range: 335, wait: .52, duration: 1.02, cd: 13, color: "#b3ed67" },
     ],
   },
+  {
+    name: "Алекснет", asset: "alexnet-retro", role: "Таран на колёсах", color: "#95dbff", speed: 281, height: 245, hurtWidth: 68,
+    moves: [
+      { kind: "chair-ram", name: "Таран", desc: "Разгоняется, сбивает и оглушает соперника, затем едет дальше", icon: "»", range: 760, damage: 19, push: 0, stun: .9, wait: .21, duration: .47, cd: 5.3, color: "#9ee1ff" },
+      { kind: "alex-yell", name: "Невнятный крик", desc: "Громкий крик и реплика", icon: "?!", wait: .12, duration: .46, cd: 1.65, color: "#ffd790" },
+      { kind: "alex-wheeze", name: "Невнятный тихий хрип", desc: "Тихий хрип и реплика", icon: "…", wait: .16, duration: .48, cd: 1.65, color: "#b3cde1" },
+    ],
+  },
 ];
 const passiveLabels = [
   "На низком здоровье чёрная «Гранта» наносит 24 урона и оглушает на 0,25 с.",
@@ -82,6 +90,7 @@ const passiveLabels = [
   "На низком здоровье Алёна прибегает и оглушает соперника криком.",
   "На низком здоровье из карманов вырывается жёлтый пар, который отравляет и отбрасывает соперника.",
   "На бис. При 25 HP или ниже один раз за раунд сразу перезаряжает все три приёма.",
+  "Откат. При попадании кресло откатывается назад сильнее обычного.",
 ];
 const punch = { kind: "punch", name: "Удар", range: 164, damage: 7, push: 180, wait: .10, duration: .30, color: colors.white };
 const airPunch = { kind: "air-punch", name: "Удар рукой в прыжке", range: 176, damage: 10, push: 250, wait: .11, duration: .36, color: "#ffd6a2" };
@@ -149,6 +158,9 @@ const poseDetails = [
   { punch: [.43, 278, 77, 208], "beat-salad": [.37, 289], beryl: [.36, 178], bigerek: [.50, 292],
     kick: [.38, 269, 76, 176], "air-kick": [.39, 242, 70, 53], "low-kick": [.35, 162, 68, 34],
     "walk-1": [.5, 292], "walk-2": [.5, 293], "walk-3": [.5, 292], block: [.5, 244] },
+  { punch: [.43, 241, 68, 173], "chair-ram": [.48, 233], "alex-yell": [.5, 250], "alex-wheeze": [.5, 243],
+    kick: [.39, 242, 73, 132], "air-kick": [.39, 223, 73, 64], "low-kick": [.40, 212, 76, 36],
+    "walk-1": [.5, 245], "walk-2": [.5, 245], "walk-3": [.5, 245], block: [.5, 236] },
 ];
 poseDetails.forEach((poses) => {
   poses["punch-alt"] ??= poses.punch;
@@ -165,6 +177,7 @@ const poseScaleFixes = [
   {},
   { block: .8, punch: .9, "air-kick": .8, "air-punch": .9, cane: .85, carbonara: .92, "cane-windup": .87 },
   { block: .88 },
+  {},
 ];
 poseDetails.forEach((poses, id) => {
   for (const [pose, factor] of Object.entries(poseScaleFixes[id])) {
@@ -499,7 +512,7 @@ function burst(x, y, color, count, force = 185) {
 
 function cast(actor, target, action) {
   const { move, face } = action;
-  if (castLekhaMove(actor, target, action) || castArtemMove(actor, target, action) || castRosterMove(actor, target, action)) return;
+  if (castAlexnetMove(actor, action) || castLekhaMove(actor, target, action) || castArtemMove(actor, target, action) || castRosterMove(actor, target, action)) return;
   const dist = Math.abs(target.x - actor.x);
   const [, , emitterX, emitterY] = poseDetails[actor.id][action.alt ? "punch-alt" : move.kind];
   const x = actor.x + face * emitterX;
@@ -556,6 +569,7 @@ function applyHit(actor, target, move, face, push = move.push) {
   target.flash = .16;
   target.vx = face * push * (blocked ? (move.kind === "hook" ? 0 : .25) : 1);
   if (!blocked) {
+    if (target.id === 7) target.vx += face * 218;
     target.action = null;
     target.flight = null;
     target.stun = Math.max(target.stun, move.stun ?? 0);
@@ -639,7 +653,8 @@ function updateFighter(actor, target, control, dt) {
     return;
   }
   if (actor.flight) {
-    updatePounce(actor, target, dt);
+    if (actor.flight.move.kind === "chair-ram") updateAlexnetRam(actor, target, dt);
+    else updatePounce(actor, target, dt);
     return;
   }
   faceOpponent(actor, target);
@@ -672,7 +687,8 @@ function updateFighter(actor, target, control, dt) {
   const slow = insideLekhaCloud(actor) ? .52 : 1;
   const speed = fighters[actor.id].speed * slow;
   actor.x = clamp(actor.x + (actor.walking * speed + actor.vx * slow) * dt, wall, arenaWidth - wall);
-  if (actor.walking && !actor.y) actor.stride = (actor.stride + 1 + actor.walking * actor.face * speed * dt / 128) % 1;
+  const strideSpeed = actor.walking * speed || (actor.id === 7 ? actor.vx * slow : 0);
+  if (strideSpeed && !actor.y) actor.stride = (actor.stride + 1 + strideSpeed * actor.face * dt / 128) % 1;
   actor.vx *= Math.exp(-4.8 * dt);
   if (actor.y > 0 || actor.vy > 0) {
     actor.y = Math.max(0, actor.y + actor.vy * dt);
@@ -732,7 +748,8 @@ function updateGame(dt) {
   updateArtemStrikes(dt);
   updateLekhaFields(dt);
   updateHud();
-  if (!grapple && !team.some((actor) => actor.life <= 0 && actor.slide) && (time <= 0 || a.life <= 0 || b.life <= 0)) finishRound();
+  const finishingMotion = team.some((actor) => (actor.life <= 0 && actor.slide) || (actor.life > 0 && actor.flight?.move.kind === "chair-ram"));
+  if (!grapple && !finishingMotion && (time <= 0 || a.life <= 0 || b.life <= 0)) finishRound();
   else if (state === "fight" && !grapple && a.life > 0 && b.life > 0) updatePassives(dt);
 }
 
@@ -971,7 +988,7 @@ function drawFighter(actor) {
     } else if (actor.propThrow > 0) {
       poseName = "punch";
       frame = attackSprites[actor.id].punch;
-    } else if ((actor.walking && !actor.y) || (actor.id >= 2 && actor.y > 0 && !actor.hurt)) {
+    } else if ((!actor.y && (actor.walking || (actor.id === 7 && Math.abs(actor.vx) > 65))) || (actor.id >= 2 && actor.y > 0 && !actor.hurt)) {
       poseName = actor.y ? "walk-2" : walkCycle[Math.floor(actor.stride * walkCycle.length)];
       frame = locomotion[actor.id][poseName];
     }
