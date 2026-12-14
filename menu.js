@@ -181,7 +181,7 @@ function updateMenuCamera(dt) {
   const fightersX = team.filter((actor) => actor.life > 0 && actor.demoEntry == null).map(({ x }) => x);
   if (!fightersX.length) return;
   const middle = (Math.min(...fightersX) + Math.max(...fightersX)) / 2;
-  const desktopShift = window.innerWidth > 720 ? 25 : 0;
+  const desktopShift = window.innerWidth > 560 ? 150 : 0;
   const half = viewWidth / (2 * camera.zoom);
   const desiredX = clamp(middle - desktopShift, half, arenaWidth - half);
   camera.x += (desiredX - camera.x) * (1 - Math.exp(-4 * dt));
