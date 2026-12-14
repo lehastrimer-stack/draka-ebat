@@ -27,7 +27,7 @@ const fighters = [
   {
     name: "Гошан", asset: "goshan-retro", role: "Пивной тяжеловес", color: colors.orange, speed: 252, height: 286, hurtWidth: 68,
     moves: [
-      { kind: "hook", name: "Хук Пуджа", desc: "Подтягивает соперника", icon: "↪", range: 580, damage: 15, wait: .34, duration: .65, cd: 3.8, color: "#ffbf8e" },
+      { kind: "hook", name: "Хук Пуджа", desc: "Цепляет соперника издалека и подтягивает к себе", icon: "↪", range: 760, damage: 15, wait: .34, duration: .65, cd: 3.8, color: "#ffbf8e" },
       { kind: "beer", name: "Пивной баф", desc: "+40% урона на 7 сек.", icon: "▣", wait: .36, duration: .75, cd: 10, color: colors.gold },
       { kind: "burp", name: "Пивная отрыжка", desc: "Отравляет на 4 сек.", icon: "✣", range: 335, damage: 8, push: 190, poison: 4, wait: .26, duration: .60, cd: 4.7, color: colors.green },
     ],
@@ -52,7 +52,7 @@ const fighters = [
     name: "Игоряо", asset: "igor-retro", role: "Тяжёлый аппетит", color: "#f6a4d3", speed: 271, height: 279, hurtWidth: 61,
     moves: [
       { kind: "belly", name: "Удар животом", desc: "Отбрасывает к дальней стене", icon: "»", range: 204, damage: 18, push: 0, wait: .28, duration: .63, cd: 5.2, color: "#ffb382" },
-      { kind: "burger", name: "Мегабургер", desc: "Раздувается и падает сверху", icon: "▣", range: 430, damage: 24, push: 445, wait: .48, duration: .78, cd: 6.7, color: "#ffc75d" },
+      { kind: "burger", name: "Мегабургер", desc: "Раздувается, прыгает далеко вперёд и падает сверху", icon: "▣", range: 600, damage: 24, push: 445, wait: .48, duration: .78, cd: 6.7, color: "#ffc75d" },
       { kind: "cream", name: "Сметанный сгусток", desc: "Снаряд из складок кальсон", icon: "✣", range: 520, damage: 16, push: 240, wait: .29, duration: .74, cd: 4.1, color: "#fff0d3" },
     ],
   },
@@ -1053,7 +1053,7 @@ function updateCamera(dt) {
   const span = right - left;
   const minZoom = viewWidth / arenaWidth;
   const fit = clamp(viewWidth / (span + 224), minZoom, 1);
-  const maxZoom = fatality?.hero === 2 ? 1 - .18 * Math.sin(progress(fatality.t, taxiFinisher.hit - .13, taxiFinisher.hit + .68) * Math.PI) : 1;
+  const maxZoom = fatality?.taxiCrash ? 1 - .18 * Math.sin(progress(fatality.t, taxiFinisher.hit - .13, taxiFinisher.hit + .68) * Math.PI) : 1;
   const desiredZoom = clamp(viewWidth / (span + 520), minZoom, maxZoom);
   const zoomSpeed = desiredZoom < camera.zoom ? 9 : 3.8;
   camera.zoom = Math.min(fit, camera.zoom + (desiredZoom - camera.zoom) * (1 - Math.exp(-zoomSpeed * dt)));

@@ -33,6 +33,7 @@ function startFatality(winner) {
     attackerX: attacker.x, attackerY: attacker.y, victimX: victim.x, victimY: victim.y,
     duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, burgerFinisher.end, artemFinisher.end][hero],
   };
+  if (hero === 2) fatality.taxiCrash = Math.random() < .25;
   state = "fatality";
   effects = [];
   particles = [];
@@ -74,6 +75,7 @@ function finisherLayout() {
   const approach = smooth(progress(t, 0, .66));
   const x = mix(attackerX, readyX, approach);
   const y = ground - attackerY * (1 - approach);
+  if (hero === 2 && !fatality.taxiCrash) return taxiDepartureLayout(x, y, victimX, mix(ground - victimY, ground, approach));
   const waitingX = clamp(readyX + face * [245, 230, 465, 325, 280, 365][hero], wall, arenaWidth - wall);
   const before = mix(victimX, waitingX, approach);
   const beforeY = ground - victimY * (1 - approach);
@@ -461,6 +463,10 @@ function drawGasAndSkull({ x, y }) {
 function drawFatality() {
   const { t, face, hero, loser, wallX } = fatality;
   const layout = finisherLayout();
+  if (hero === 2 && !fatality.taxiCrash) {
+    drawTaxiDeparture(layout);
+    return;
+  }
   const { x, y, targetX, targetY, size, tilt, targetAlpha, targetTall, targetStretch } = layout;
   if (hero === 0) drawWall(wallX, face);
   if (hero === 4) {
