@@ -1,6 +1,7 @@
 "use strict";
 
 const taxiFinisher = { arrive: 1.65, board: 2.12, hit: 2.79, exit: 4.54, end: 5.28 };
+const taxiReactionTime = 3.06;
 const bagFinisher = { place: .90, open: 1.39, bones: 3.37, close: 4.16, fall: 6.09, land: 6.66, end: 7.24 };
 const burgerFinisher = { launch: .68, rain: 1.15, drop: 2.55, impact: 3.20, end: 5.44 };
 const inflatedIgor = new Image();
@@ -43,9 +44,24 @@ function rosterFinisherLayout({ x, y, before, beforeY, waitingX, approach }) {
   };
 }
 
+function taxiDepartureLayout(x, y, targetX, targetY) {
+  const { t, face, readyX } = fatality;
+  const { arrive, board, exit } = taxiFinisher;
+  const pickup = x - face * 47;
+  const entrance = readyX - face * (viewWidth + 270);
+  const destination = targetX + face * (viewWidth + 330 + Math.max(0, (readyX - targetX) * face));
+  const taxiX = t < arrive ? mix(entrance, pickup, 1 - (1 - progress(t, .47, arrive)) ** 1.48)
+    : mix(pickup, destination, progress(t, board, exit) ** 1.44);
+  return { x, y, taxiX, targetX, targetY };
+}
+
 function taxiFocus({ x, y, taxiX, targetX, targetY, crashX }) {
   const { t, face } = fatality;
   const anchor = (position) => clamp(position, wall, arenaWidth - wall);
+  if (!fatality.taxiCrash) {
+    const watchOpponent = smooth(progress(t, taxiFinisher.board, taxiReactionTime + .45));
+    return [{ x: anchor(mix(x, targetX, watchOpponent)), y: 0 }, { x: targetX, y: ground - targetY }];
+  }
   if (t <= taxiFinisher.arrive) return [{ x, y: ground - y }, { x: anchor(taxiX), y: 0 }];
   const impactAnchor = crashX + face * 212;
   const aim = t >= taxiFinisher.hit ? impactAnchor : targetX;
@@ -61,7 +77,8 @@ function cueRosterFatality(crossed, { x, targetX }) {
     if (crossed(.63)) tone(68, 139, .83, "sawtooth", .084);
     if (crossed(taxiFinisher.arrive)) tone(506, 69, .29, "triangle", .12);
     if (crossed(taxiFinisher.board)) tone(51, 184, 1.38, "sawtooth", .10);
-    if (crossed(taxiFinisher.hit)) {
+    if (!fatality.taxiCrash && crossed(taxiReactionTime)) arcadeVocal([436, 559, 298], .10);
+    if (fatality.taxiCrash && crossed(taxiFinisher.hit)) {
       shake = 18;
       burst(targetX, ground - 100, "#ffe88f", 42, 525);
       burst(targetX, ground - 20, "#bfa584", 25, 318);
@@ -382,26 +399,58 @@ function drawBurgerSlam({ slamX, slamY, fall, targetX }) {
   }
 }
 
+function drawTaxiBoarding({ x, y, taxiX }) {
+  const { t, face } = fatality;
+  const boarding = progress(t, taxiFinisher.arrive - .06, taxiFinisher.board);
+  if (boarding < 1) {
+    finisherShadow(x, 100, .54 * (1 - boarding));
+    const pose = boarding ? "mipsh-retro-board" : "mipsh-retro-call";
+    paintFinisherSprite(t < .43 ? sprites[2] : extraPoses[pose], sprites[2], {
+      x: mix(x, taxiX + face * 9, boarding), y: y - 53 * boarding, face, height: boarding ? 199 : 250, alpha: 1 - boarding,
+    });
+  }
+  if (t > .47 && t < taxiFinisher.exit) {
+    drawTaxi(taxiX, face, t < taxiFinisher.arrive - .08 || t > taxiFinisher.board);
+  }
+}
+
+function drawTaxiDeparture(layout) {
+  drawTaxiBoarding(layout);
+  const { t, face, loser } = fatality;
+  const { taxiX, targetX, targetY } = layout;
+  const look = Math.sign(taxiX - targetX) || -face;
+  const height = fighters[loser].height;
+  const reaction = smooth(progress(t, taxiReactionTime - .17, taxiReactionTime + .35));
+  finisherShadow(targetX, 89);
+  paintFinisherSprite(sprites[loser], sprites[loser], {
+    x: targetX, y: targetY, face: look, height, tilt: Math.sin(t * 11) * .028 * reaction,
+  });
+  if (!reaction) return;
+  const float = Math.sin(t * 4) * 5;
+  const y = targetY - height - 23 + float;
+  ctx.save();
+  ctx.globalAlpha = reaction;
+  ctx.fillStyle = "#261732";
+  ctx.fillRect(targetX - 45, y - 35, 90, 43);
+  ctx.fillStyle = "#eeb5fa";
+  ctx.fillRect(targetX - 41, y - 32, 82, 36);
+  ctx.fillStyle = "#35213e";
+  ctx.font = '23px "Squad Pixel OT", monospace';
+  ctx.textAlign = "center";
+  ctx.fillText("???", targetX, y - 5);
+  ctx.restore();
+}
+
 function drawRosterFatality(layout) {
-  const { x, y, targetX, taxiX } = layout;
+  const { x, y, targetX, crashX } = layout;
   const { hero, t, face, loser } = fatality;
   if (hero === 2) {
-    const boarding = progress(t, taxiFinisher.arrive - .06, taxiFinisher.board);
-    if (boarding < 1) {
-      finisherShadow(x, 100, .54 * (1 - boarding));
-      const pose = boarding ? "mipsh-retro-board" : "mipsh-retro-call";
-      paintFinisherSprite(t < .43 ? sprites[2] : extraPoses[pose], sprites[2], {
-        x: mix(x, taxiX + face * 9, boarding), y: y - 53 * boarding, face, height: boarding ? 199 : 250, alpha: 1 - boarding,
-      });
-    }
-    if (t > .47 && t < taxiFinisher.exit) {
-      drawTaxi(taxiX, face, t < taxiFinisher.arrive - .08 || t > taxiFinisher.board);
-    }
+    drawTaxiBoarding(layout);
     if (t >= taxiFinisher.hit && t < taxiFinisher.hit + .68) {
       const p = progress(t, taxiFinisher.hit, taxiFinisher.hit + .68);
       ctx.save();
       ctx.globalAlpha = 1 - p;
-      const impactX = finisherLayout().crashX + face * 212;
+      const impactX = crashX + face * 212;
       glint(impactX - face * 33, ground - 146, 104 * (1 - p), "#ffdc7f");
       ctx.fillStyle = "#ffeda9";
       ctx.font = '27px "Squad Pixel OT", monospace';

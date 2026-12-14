@@ -6,6 +6,7 @@ function makeMatchPicker(root, { onFighter, onArena, onSide }) {
   root.innerHTML = `
     <div class="pick-preview">
       <img class="pick-background" alt="">
+      <canvas class="pick-background pick-window-preview" aria-hidden="true" hidden></canvas>
       <div class="pick-arena-name"></div>
       <div class="pick-sides" role="group" aria-label="Участники боя"></div>
       <div class="pick-versus" aria-hidden="true">VS</div>
@@ -17,6 +18,8 @@ function makeMatchPicker(root, { onFighter, onArena, onSide }) {
       <div class="pick-arenas" role="group" aria-label="Выбор арены"></div>
     </div>`;
   const background = root.querySelector(".pick-background");
+  const windowPreview = root.querySelector(".pick-window-preview");
+  const windowContext = windowPreview.getContext("2d");
   const arenaName = root.querySelector(".pick-arena-name");
   const matchup = root.querySelector(".pick-sides");
   const roster = root.querySelector(".pick-roster");
@@ -56,9 +59,29 @@ function makeMatchPicker(root, { onFighter, onArena, onSide }) {
   const cards = makeOptions(fighters, roster, "pick-fighter", onFighter);
   const maps = makeOptions(arenas, arenaPicker, "pick-map", onArena);
 
+  let preview;
+  function drawWindowPreview() {
+    if (!preview) return;
+    const { arenaIndex, picks } = preview;
+    const image = arenaImages[arenaIndex];
+    const show = arenas[arenaIndex].spectatorWindow && image.naturalWidth > 0;
+    windowPreview.hidden = !show;
+    background.hidden = show;
+    if (!show) return;
+    windowPreview.width = image.naturalWidth;
+    windowPreview.height = image.naturalHeight;
+    paintArenaBackdrop(windowContext, arenaIndex, 0, 0, windowPreview.width, windowPreview.height, picks);
+  }
+  arenaImages.forEach((image, index) => {
+    if (arenas[index].spectatorWindow) image.addEventListener("load", drawWindowPreview);
+  });
+  goshanSpectator.addEventListener("load", drawWindowPreview);
+
   function render({ picks, labels, activeSide, arenaIndex, locked = false, canPickArena = true, ready = [] }) {
     const arena = arenas[arenaIndex];
     background.src = "assets/" + arena.file;
+    preview = { arenaIndex, picks };
+    drawWindowPreview();
     arenaName.textContent = arena.name;
     arenaSection.hidden = !canPickArena;
     sides.forEach((side, index) => {
