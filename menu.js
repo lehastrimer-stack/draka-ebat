@@ -14,7 +14,7 @@ let lastVolume = .60;
 let pendingTheme = false;
 const menuSpawns = [
   { offset: -345, depth: 1 }, { offset: -154, depth: 2.6 },
-  { offset: 12, depth: 1.8 }, { offset: 188, depth: 1 }, { offset: 381, depth: 2.6 },
+  { offset: 12, depth: 1.8 }, { offset: 188, depth: 1 }, { offset: 381, depth: 2.6 }, { offset: 405, depth: .5 },
 ];
 const menuDemoMoves = new Set(["wind", "chirp", "joke", "burp"]);
 

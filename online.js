@@ -2,11 +2,11 @@
 
 const onlineLobby = document.getElementById("online-lobby");
 const roomAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const roomPeerPrefix = "draka-ebat-props-room-";
-const onlineChannelLabel = "draka-room-v2";
+const roomPeerPrefix = "draka-ebat-roster-room-";
+const onlineChannelLabel = "draka-room-v3";
 const inviteField = "invite";
 const onlineRemote = { held: new Set(), pressed: new Set(), dash: new Set() };
-const onlineStates = new Set(["ready", "fight", "paused", "roundEnd", "matchEnd", "fatality", "slot"]);
+const onlineStates = new Set(["ready", "fight", "paused", "roundEnd", "matchEnd", "fatality", "victory", "slot"]);
 let onlineSession = null;
 let onlineStep = "choice";
 let onlinePicker;
@@ -66,7 +66,7 @@ function resetOnlineLobby(message = "После подключения кажд�
 
 function onlineDisconnected(session, message) {
   if (onlineSession !== session) return;
-  if (session.active) showMainMenu();
+  if (mode === "online") showMainMenu();
   resetOnlineLobby(message);
   if (!onlineLobby.open) onlineLobby.showModal();
 }
@@ -270,6 +270,30 @@ function enterOnlineMatch(session, picks, arena) {
   }
 }
 
+function reopenOnlineDraft(session) {
+  const host = session.role === "host";
+  session.active = false;
+  session.fighter = session.remoteFighter = session.arena = null;
+  session.fighterPick = lineup[host ? 0 : 1];
+  session.remotePick = lineup[host ? 1 : 0];
+  session.arenaPick = selectedArena;
+  setOnlineStep("draft");
+  updateOnlineDraft(session);
+  if (!onlineLobby.open) onlineLobby.showModal();
+  onlinePicker.focus();
+  sendOnlineDraftPreview(session);
+}
+
+function requestOnlineRedraft() {
+  const session = onlineSession;
+  if (!session?.active || state !== "matchEnd") return;
+  if (session.role === "guest") sendOnline({ type: "command", command: "redraft" });
+  else {
+    sendOnline({ type: "redraft" });
+    reopenOnlineDraft(session);
+  }
+}
+
 function receiveOnline(session, message) {
   if (message.type === "draft-preview" && !session.active && session.remoteFighter == null &&
       Number.isInteger(message.fighter) && fighters[message.fighter]) {
@@ -307,6 +331,7 @@ function receiveOnline(session, message) {
         if (message.command === "pause" && (state === "fight" || (state === "paused" && !document.hidden))) togglePause();
         if (message.command === "start" && !ui.overlay.hidden && !document.hidden) startFight();
         if (message.command === "skip" && state === "fatality") finishFatality();
+        if (message.command === "redraft") requestOnlineRedraft();
       }
     }
     return;
@@ -317,6 +342,7 @@ function receiveOnline(session, message) {
       message.arena === session.arena && session.fighter != null) {
     enterOnlineMatch(session, message.picks, message.arena);
   }
+  if (message.type === "redraft" && session.active) reopenOnlineDraft(session);
   if (message.type === "state" && session.active) applyOnlineSnapshot(message);
 }
 
@@ -377,7 +403,10 @@ function applyOnlineSnapshot(snapshot) {
     clearKeys();
     syncControls();
   } else updateHud();
-  for (const args of snapshot.sounds) tone(...args);
+  for (const args of snapshot.sounds) {
+    if (args[0] === "noise") noiseHit(...args.slice(1));
+    else tone(...args);
+  }
 }
 
 function initOnline() {
@@ -400,9 +429,16 @@ function initOnline() {
     onlineLobby.showModal();
   });
   onlineLobby.addEventListener("close", () => {
-    if (!onlineSession?.active) closeOnline();
+    if (onlineSession?.active) return;
+    if (mode === "online") showMainMenu();
+    else closeOnline();
   });
-  byId("online-reset").addEventListener("click", () => resetOnlineLobby());
+  byId("online-reset").addEventListener("click", () => {
+    if (mode === "online") {
+      onlineLobby.close();
+      showMainMenu();
+    } else resetOnlineLobby();
+  });
   byId("online-ready").addEventListener("click", confirmOnlineDraft);
   window.addEventListener("hashchange", openOnlineInvite);
   byId("online-join").addEventListener("click", () => {

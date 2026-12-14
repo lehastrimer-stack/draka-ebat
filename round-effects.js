@@ -1,6 +1,6 @@
 "use strict";
 
-const defeatSprites = ["bashik-lipstick", "goshan-cry", "goshan-sleep", "mipsh-phone", "abdullin-angry", "igor-sit"].map((pose) => {
+const defeatSprites = ["bashik-lipstick", "goshan-cry", "goshan-sleep", "mipsh-phone", "abdullin-angry", "igor-sit", "artem-broken"].map((pose) => {
   const image = new Image();
   image.src = "assets/defeat-" + pose + ".png";
   return image;
@@ -11,7 +11,7 @@ const ladaScale = 1.46;
 const ladaHalfWidth = 181 * ladaScale;
 const ladaEntry = ladaHalfWidth + 40;
 const ladaSpeed = 1510;
-const defeatHeights = [267, 214, 119, 158, 304, 177];
+const defeatHeights = [267, 214, 119, 158, 304, 177, 283];
 let defeat;
 let slotSpin;
 let passiveEvents;
@@ -27,7 +27,10 @@ function arcadeVocal(notes, step = .105) {
   notes.forEach((note, i) => tone(note, note * .72, step * .9, "square", .055, i * step));
 }
 
-function noiseHit(duration, volume, frequency, delay) {
+function noiseHit(duration, volume, frequency, delay = 0) {
+  if (onlineSession?.role === "host" && onlineSession.active && onlineSession.sounds.length < 24) {
+    onlineSession.sounds.push(["noise", duration, volume, frequency, delay]);
+  }
   if (screenView !== "game" || !enabledSound || !audio || audio.state !== "running") return;
   if (!chipNoise) {
     chipNoise = audio.createBuffer(1, Math.ceil(audio.sampleRate * .19), audio.sampleRate);
@@ -69,7 +72,7 @@ function rapBeat() {
 }
 
 function startDefeat(loser, overlay) {
-  const pose = loser.id === 1 ? (Math.random() < .5 ? 1 : 2) : [0, 1, 3, 4, 5][loser.id];
+  const pose = loser.id === 1 ? (Math.random() < .5 ? 1 : 2) : [0, 1, 3, 4, 5, 6][loser.id];
   defeat = { loser, pose, t: 0, overlay };
   ui.overlay.hidden = true;
   projectiles = [];
@@ -99,10 +102,7 @@ function updateDefeat(dt) {
   loser.lineTime = Math.max(0, loser.lineTime - dt);
   if (crossed(1.82)) showOverlay(overlay.kicker, overlay.title, overlay.action);
   if (pose === 0 && (crossed(.27) || crossed(.98) || crossed(1.44))) arcadeVocal([323, 688, 215], .075);
-  if (pose === 1 && (crossed(.24) || crossed(1.19))) {
-    arcadeVocal([286, 260, 184, 159], .11);
-    if (crossed(.24)) say(loser, "Jack Daniel’s…");
-  }
+  if (pose === 1 && (crossed(.24) || crossed(1.19))) arcadeVocal([286, 260, 184, 159], .11);
   if (pose === 2 && [.38, 1.55, 2.74, 3.96, 5.19].some(crossed)) {
     tone(81, 43, .32, "sawtooth", .063);
     tone(47, 77, .23, "triangle", .09, .40);
@@ -121,6 +121,10 @@ function updateDefeat(dt) {
   }
   if (pose === 4 && [.64, .89, 1.13, 1.41, 1.71].some(crossed)) {
     burst(loser.x + loser.face * 33, ground - 260, "#f76b62", 9, 232);
+  }
+  if (pose === 6 && [.28, .71, 1.22].some(crossed)) {
+    tone(121, 71, .18, "square", .056);
+    burst(loser.x + loser.face * 32, ground - 200, "#ff6d66", 12, 163);
   }
 }
 
@@ -155,7 +159,8 @@ function updatePassives(dt) {
       }
       const face = actor.id === 0 && enemy.x > arenaWidth / 2 ? 1 : actor.id === 0 ? -1 : actor.face;
       const x = actor.id === 0 ? (face > 0 ? -ladaEntry : arenaWidth + ladaEntry) : clamp(actor.x - face * 178, 45, arenaWidth - 45);
-      passiveEvents.push({ type: actor.id === 0 ? "lada" : "alena", actor, enemy, face, x, t: 0, hit: false });
+      const type = actor.id === 0 ? "lada" : actor.id === 5 ? "artem-steam" : "alena";
+      passiveEvents.push({ type, actor, enemy, face, x: type === "artem-steam" ? actor.x : x, t: 0, hit: false });
     }
   }
   if (state !== "fight") return;
@@ -175,6 +180,16 @@ function updatePassives(dt) {
         event.hit = true;
         applyHit(actor, enemy, carPassiveMove, face);
       }
+    } else if (type === "artem-steam") {
+      if (previous === 0) {
+        tone(263, 57, .41, "sawtooth", .075);
+        burst(event.x, ground - 112, "#dfd667", 39, 265);
+      }
+      if (!event.hit && event.t >= .25 && Math.abs(enemy.x - event.x) < 430 && enemy.y < 165 && enemy.life > 0) {
+        event.hit = true;
+        const pushFace = Math.sign(enemy.x - event.x) || face;
+        applyHit(actor, enemy, { kind: "artem-steam", damage: 4, poison: 4.5, push: 470, color: "#e5d76b" }, pushFace);
+      }
     } else if (type === "alena") {
       if (previous === 0) tone(2050, 1570, .23, "sine", .24);
       if (!event.hit && event.t >= .65) {
@@ -189,7 +204,8 @@ function updatePassives(dt) {
       }
     }
   }
-  passiveEvents = passiveEvents.filter(({ t, type }) => t < (type === "lada" ? (arenaWidth + 2 * ladaEntry) / ladaSpeed : type === "alena" ? 1.77 : .48));
+  passiveEvents = passiveEvents.filter(({ t, type }) => t < (type === "lada" ? (arenaWidth + 2 * ladaEntry) / ladaSpeed :
+    type === "alena" ? 1.77 : type === "artem-steam" ? .88 : .48));
   if (team.some((actor) => actor.life <= 0)) finishRound();
 }
 
@@ -226,9 +242,18 @@ function updateSlot(dt) {
   slotSpin = null;
   state = "fight";
   if (!spin.heal) {
-    spin.actor.life = 0;
+    const enemy = team[1 - spin.actor.index];
+    const face = Math.sign(enemy.x - spin.actor.x) || spin.actor.face;
+    enemy.vx = face * 780;
+    enemy.hurt = Math.max(enemy.hurt, .25);
+    enemy.action = null;
+    enemy.flight = null;
+    enemy.slide = null;
+    burst(enemy.x, ground - enemy.y - 115, "#fdb27f", 28, 284);
+    tone(202, 44, .25, "triangle", .17);
+    shake = Math.max(shake, 11);
+    syncControls();
     updateHud();
-    finishRound();
     return;
   }
   spin.actor.life = Math.min(100, spin.actor.life + 24);
@@ -265,7 +290,7 @@ function drawSlotMachine() {
   }
   ctx.fillStyle = settled && !heal ? "#ff777a" : "#dddec6";
   ctx.font = '16px "Squad Pixel OT", monospace';
-  ctx.fillText(settled ? (heal ? "+24 HP" : "ПРОИГРЫШ") : "КРУТИТСЯ…", 600, 328);
+  ctx.fillText(settled ? (heal ? "+24 HP" : "ОТТАЛКИВАНИЕ") : "КРУТИТСЯ…", 600, 328);
   ctx.restore();
 }
 
@@ -325,6 +350,18 @@ function drawRoundEffects() {
           glint(gx, ground - 169 + (i - 1) * 22, (25 + i * 4) * alpha, "#eeb0fa");
         }
       }
+    } else if (type === "artem-steam") {
+      ctx.save();
+      const fade = 1 - t / .88;
+      ctx.globalAlpha = Math.min(1, fade * 1.5);
+      for (let i = 0; i < 32; i++) {
+        const drift = ((i * .618034) % 1) * (67 + t * 315);
+        const px = x + (i % 2 ? -1 : 1) * drift;
+        const py = ground - 93 - t * (61 + i % 8 * 18) + Math.sin(i * 6.3) * 55;
+        polygon(["#c9bf55", "#aaa046", "#e7d36c", "#e3d794"][i % 4],
+          [px - 14, py - 4, px - 7, py - 12, px + 9, py - 12, px + 18, py - 4, px + 18, py + 8, px - 10, py + 8]);
+      }
+      ctx.restore();
     } else {
       const p = progress(t, 0, .48);
       ctx.save();
@@ -337,7 +374,20 @@ function drawRoundEffects() {
       ctx.restore();
     }
   }
-  if (!defeat || defeat.pose !== 2) return;
+  if (defeat?.pose === 6) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = '23px "Squad Pixel OT", monospace';
+    const symbols = ["#", "$", "!", "*"];
+    for (let i = 0; i < symbols.length; i++) {
+      const phase = (defeat.t * .71 + i * .24) % 1;
+      ctx.fillStyle = i % 2 ? "#ffaaa4" : "#f34657";
+      ctx.globalAlpha = Math.min(1, (1 - phase) * 2);
+      ctx.fillText(symbols[i], defeat.loser.x + (i - 1.5) * 49, ground - 256 - phase * 101);
+    }
+    ctx.restore();
+  }
+  if (defeat?.pose !== 2) return;
   const y = ground - defeatHeights[2] - 13;
   ctx.save();
   ctx.fillStyle = "#bcd2ef";

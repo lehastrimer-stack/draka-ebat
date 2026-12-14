@@ -89,7 +89,7 @@ function cueRosterFatality(crossed, { x, targetX }) {
       tone(232, 61, .21, "square", .052);
     }
     if (crossed(bagFinisher.land)) {
-      burst(clamp(targetX + fatality.face * 216, 50, arenaWidth - 50), ground - 12, "#d5c69d", 18, 123);
+      burst(targetX, ground - 12, "#e5d5ad", 26, 160);
       arcadeVocal([323, 191, 263, 138], .073);
       shake = 4;
     }
@@ -195,33 +195,29 @@ function drawTrashWave() {
   const bagScreenX = viewWidth / 2 + (readyX + face * 10 - camera.x) * camera.zoom;
   const x = face > 0 ? bagScreenX : viewWidth - bagScreenX;
   const y = camera.groundY - 99 * camera.zoom;
-  const length = Math.max(12, (viewWidth - x + 110) * surge);
-  const height = length * (1 - retreat);
+  const length = Math.max(12, (viewWidth - x + 112) * surge);
   ctx.save();
   if (face < 0) {
     ctx.translate(viewWidth, 0);
     ctx.scale(-1, 1);
   }
   ctx.globalAlpha = 1 - retreat;
-  polygon("#392f31", [x, y, x + length, y - height * .88, x + length, y + height * .48]);
-  ctx.clip();
-  for (let i = 0; i < 8; i++) {
-    const slope = i * .16 - .79;
-    const crest = Math.sin(t * 9 + i * 4) * .075;
-    polygon(["#58443b", "#674e3d", "#463640", "#53423e"][i % 4], [
-      x, y, x + length * .53, y + height * (slope * .53 + crest),
-      x + length, y + height * slope, x + length, y + height * (slope + .12),
-      x + length * .46, y + height * (slope * .46 + .09),
-    ]);
-  }
-  for (let i = 0; i < 188; i++) {
+  for (let i = 0; i < 315; i++) {
     const drift = (i * .618033988 + t * (.66 + i % 7 * .085)) % 1;
     const cross = (i * .414213562) % 1;
-    const px = x + length * drift;
-    const py = y + height * drift * (cross * 1.36 - .88);
-    const scale = (.24 + drift * .82) * (.8 + i % 5 * .16);
+    const distance = length * drift;
+    const wave = .85 + Math.sin(drift * 15 - t * 9) * .15 + Math.cos(i * 11.6 + t * 2) * .14;
+    const spread = distance * wave * (1 - retreat * .55);
+    const px = x + distance + Math.sin(i * 17 + t * 7) * Math.min(20, distance * .25);
+    const py = y + spread * (cross * 1.56 - .88) + Math.sin(t * 12 - drift * 13) * Math.min(45, distance * .22);
+    const scale = (.16 + drift * 1.07) * (.75 + i % 6 * .16);
     if (px > viewWidth + 36 || py < -36 || py > viewHeight + 36) continue;
-    if (i % 4) {
+    if (i % 7 <= 2 && drift > .20) {
+      const size = (21 + i % 6 * 6) * scale;
+      polygon(["#594447", "#75604d", "#8b7465"][i % 3],
+        [px - size, py, px - size * .6, py - size * .52, px + size * .42, py - size * .57,
+          px + size, py - size * .05, px + size * .58, py + size * .44, px - size * .55, py + size * .46]);
+    } else if (i % 4) {
       drawLoot(lootItems[(i * 3 + Math.floor(i / 7)) % lootItems.length], px, py, i + t * (i % 2 ? 9 : -10), scale);
     } else {
       ctx.fillStyle = ["#b18463", "#776d64", "#aa9092"][Math.floor(i / 4) % 3];
@@ -254,11 +250,28 @@ function drawSkeleton(x, height, appearance, fall) {
   finisherShadow(x, 60, .40 * appearance);
   ctx.save();
   ctx.translate(x, ground);
-  const fallDirection = x > arenaWidth - 340 ? -1 : x < 340 ? 1 : fatality.face;
-  ctx.translate(0, -(fall ** 2) * 17);
-  ctx.rotate(fallDirection * fall ** 1.68 * Math.PI * .49);
   ctx.scale(height / 260, height / 260);
   ctx.globalAlpha = appearance;
+  if (fall > 0) {
+    const segments = [
+      [-17,-96,-35,-54], [-35,-54,-35,-9], [17,-96,30,-49], [30,-49,46,-7],
+      [-31,-181,-53,-145], [-53,-145,-62,-120], [31,-181,50,-144], [50,-144,67,-153],
+      [0,-201,0,-103], [-26,-112,28,-108], [-25,-174,25,-169], [-21,-153,23,-147],
+    ];
+    segments.forEach(([ax, ay, bx, by], i) => {
+      const p = progress(fall, i % 4 * .035, .96);
+      const boneLength = Math.hypot(bx - ax, by - ay);
+      const spread = Math.sin(i * 7.12) * 91;
+      const px = mix(ax, spread - boneLength * .37, smooth(p));
+      const py = mix(ay, -8 - i % 4 * 7, p ** 1.6) - Math.sin(Math.PI * p) * (i % 3 * 28);
+      const angle = mix(Math.atan2(by - ay, bx - ax), Math.sin(i * 2.67) * .26, p);
+      skeletonBone(px, py, px + Math.cos(angle) * boneLength, py + Math.sin(angle) * boneLength, i > 7 ? 8 : 10);
+    });
+    const skullY = mix(-257, -95, fall ** 1.60);
+    pixelGlyph(boneGlyph, { o: "#413a3b", a: "#ece2ae", w: "#fff7da", d: "#5b5148" }, -29 + Math.sin(Math.PI * fall) * 27, skullY, 4.5);
+    ctx.restore();
+    return;
+  }
   skeletonBone(-16, -96, -34, -56, 10);
   skeletonBone(-34, -55, -32, -8, 8);
   skeletonBone(-25, -56, -23, -10, 5);

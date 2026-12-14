@@ -44,7 +44,7 @@ const fighters = [
     name: "Абдуллин", asset: "abdullin-retro", role: "Бездонный рюкзак", color: "#caabff", speed: 300, height: 335, hurtWidth: 49,
     moves: [
       { kind: "loot", name: "Случайный предмет", desc: "Метает находку из рюкзака", icon: "▣", range: 630, damage: 14, push: 270, wait: .32, duration: .66, cd: 3.0, color: "#faaa76" },
-      { kind: "pounce", name: "Прыжок гепарда", desc: "Прыгает и оглушает", icon: "»", range: 402, damage: 17, push: 300, stun: 1.22, wait: .28, duration: .61, cd: 4.9, color: "#ffe07b" },
+      { kind: "pounce", name: "Прыжок гепарда", desc: "Далеко прыгает и оглушает", icon: "»", range: 620, damage: 17, push: 300, stun: 1.22, wait: .28, duration: .61, cd: 4.9, color: "#ffe07b" },
       { kind: "hug", name: "Обнимашки", desc: "Захватывает и наносит урон", icon: "♥", range: 195, damage: 16, push: 140, wait: .25, duration: .61, cd: 4.4, color: "#ff89bc" },
     ],
   },
@@ -56,15 +56,25 @@ const fighters = [
       { kind: "cream", name: "Сметанный сгусток", desc: "Снаряд из складок кальсон", icon: "✣", range: 520, damage: 16, push: 240, wait: .29, duration: .74, cd: 4.1, color: "#fff0d3" },
     ],
   },
+  {
+    name: "Артём", asset: "artem-retro", role: "Трость и карбонара", color: "#efd38b", speed: 275, height: 287, hurtWidth: 55,
+    moves: [
+      { kind: "cane", name: "Удар тростью", desc: "Заряженный замах, отбрасывание и оглушение на 0,25 с", icon: "↗", range: 275, damage: 23, push: 505, stun: .25, wait: .58, duration: .89, cd: 4.5, color: "#f5cf7a" },
+      { kind: "one-c", name: "Звонок в 1С", desc: "Удар сверху даёт время на точный замах", icon: "1С", range: 690, damage: 14, push: 88, stun: .68, wait: .28, duration: .52, cd: 5.2, color: "#ff665b" },
+      { kind: "carbonara", name: "Карбонара", desc: "Съедает пасту и восстанавливает до 20 HP", icon: "▣", wait: .55, duration: .86, cd: 10, color: "#f1d49a" },
+    ],
+  },
 ];
 const passiveLabels = [
   "На низком здоровье чёрная «Гранта» наносит 24 урона и оглушает на 0,25 с.",
-  "На низком здоровье слот решает, выживет ли Гошан.",
+  "На низком здоровье слот либо лечит Гошана, либо отталкивает соперника.",
   "Заряжает ауру блоком и отталкивает соперника, когда отпускает блок.",
   "Периодически в соперника летят малосольные огурцы.",
   "На низком здоровье Алёна прибегает и оглушает соперника криком.",
+  "На низком здоровье из карманов вырывается жёлтый пар, который отравляет и отбрасывает соперника.",
 ];
 const punch = { kind: "punch", name: "Удар", range: 164, damage: 7, push: 180, wait: .10, duration: .30, color: colors.white };
+const airPunch = { kind: "air-punch", name: "Удар рукой в прыжке", range: 176, damage: 10, push: 250, wait: .11, duration: .36, color: "#ffd6a2" };
 const kicks = {
   standing: { kind: "kick", range: 187, damage: 10, push: 268, wait: .18, duration: .43, color: "#ffc271" },
   air: { kind: "air-kick", range: 185, damage: 12, push: 365, wait: .13, duration: .41, color: "#b9e8ff" },
@@ -73,7 +83,7 @@ const kicks = {
 const kickKinds = new Set(Object.values(kicks).map(({ kind }) => kind));
 const effectTimes = {
   wind: .63, chirp: .55, joke: .70, hook: .48, beer: .90, burp: .84, punch: .22, hit: .31,
-  kick: .25, "air-kick": .28, "low-kick": .31,
+  kick: .25, "air-kick": .28, "low-kick": .31, "air-punch": .26, cane: .48,
 };
 const keysets = [
   { codes: ["KeyA", "KeyD", "KeyW", "KeyS", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyR", "KeyE"], labels: ["A", "D", "W", "S", "F", "G", "H", "J", "R", "E"] },
@@ -92,7 +102,7 @@ const sprites = fighters.map(({ asset }) => {
   return image;
 });
 const attackSprites = fighters.map(({ asset, moves }) => Object.fromEntries(
-  [punch, ...Object.values(kicks), ...moves].map(({ kind }) => {
+  [punch, { kind: "punch-alt" }, airPunch, ...Object.values(kicks), ...moves].map(({ kind }) => {
     const image = new Image();
     image.src = "assets/" + asset + "-" + kind + ".png";
     return [kind, image];
@@ -121,14 +131,21 @@ const poseDetails = [
   { punch: [.43, 268, 68, 183], belly: [.48, 260, 87, 138], burger: [.48, 299, 64, 105], cream: [.48, 258, 47, 82],
     kick: [.32, 268, 70, 154], "air-kick": [.37, 240, 68, 43], "low-kick": [.30, 151, 59, 35],
     "walk-1": [.48, 279], "walk-2": [.48, 284], "walk-3": [.48, 279], block: [.48, 262] },
+  { punch: [.42, 274, 76, 195], cane: [.47, 285, 96, 188], "one-c": [.49, 286, 52, 228], carbonara: [.5, 283, 48, 215],
+    kick: [.36, 272, 75, 156], "air-kick": [.37, 253, 67, 45], "low-kick": [.30, 151, 59, 34],
+    "walk-1": [.5, 286], "walk-2": [.5, 287], "walk-3": [.5, 286], block: [.5, 266] },
 ];
+poseDetails.forEach((poses) => {
+  poses["punch-alt"] = poses.punch;
+  poses["air-punch"] = [.41, poses.punch[1] * .83, 73, 82];
+});
 const walkCycle = ["walk-1", "walk-2", "walk-3", "walk-2"];
 const hud = ["left", "right"].map((side) => ({
   hp: byId(side + "-hp"), role: byId(side + "-role"), wins: byId(side + "-wins"),
   name: byId(side + "-name"), shell: document.querySelector(".fighter-hud." + side),
 }));
 const ui = Object.fromEntries(
-  ["stage", "overlay", "overlay-title", "overlay-kicker", "start", "pause", "pause-exit", "skip-fatality", "timer", "round", "fight-call", "sound", "sound-label", "cards", "touch"]
+  ["stage", "overlay", "overlay-title", "overlay-kicker", "start", "pause", "pause-exit", "match-choose", "skip-fatality", "timer", "round", "fight-call", "sound", "sound-label", "cards", "touch"]
     .map((id) => [id, byId(id)]),
 );
 const touchDevice = matchMedia("(any-pointer: coarse)");
@@ -165,7 +182,7 @@ function makeFighter(index, id = lineup[index]) {
     index, id, x: arenaWidth / 2 + (index ? 285 : -285), y: 0, vy: 0, vx: 0, face: index ? -1 : 1,
     life: 100, hurt: 0, stun: 0, poison: 0, buff: 0, flash: 0, line: "", lineTime: 0,
     guard: false, blockstun: 0, walking: 0, stride: 0, action: null, flight: null, slide: null, recovery: 0,
-    heldProp: null, propThrow: 0,
+    heldProp: null, propThrow: 0, punchHand: 0,
     passive: { used: false, timer: rand(5, 9), charge: 0, held: false }, cooldowns: [0, 0, 0], aiThink: .65, aiBlock: 0,
   };
 }
@@ -208,7 +225,7 @@ function startFight() {
     togglePause();
     return;
   }
-  if (state === "fight" || state === "fatality" || state === "slot") return;
+  if (state === "fight" || state === "fatality" || state === "victory" || state === "slot") return;
   if (state === "roundEnd") round++;
   if (state === "matchEnd") {
     wins = [0, 0];
@@ -292,10 +309,11 @@ function syncControls() {
   const arenaName = arenas[selectedArena].name;
   byId("arena-name").textContent = arenaName;
   canvas.setAttribute("aria-label", "Арена «" + arenaName + "»");
-  ui["pause-exit"].hidden = state !== "paused";
+  ui["pause-exit"].hidden = state !== "paused" && state !== "matchEnd";
+  ui["match-choose"].hidden = state !== "matchEnd";
   ui.stage.classList.toggle("is-paused", state === "paused");
   ui.stage.classList.toggle("fatality", Boolean(fatality));
-  ui.pause.hidden = state === "fatality";
+  ui.pause.hidden = state === "fatality" || state === "victory";
   ui["skip-fatality"].hidden = state !== "fatality";
   ui.pause.disabled = !playing;
   ui.pause.setAttribute("aria-pressed", String(state === "paused"));
@@ -390,6 +408,9 @@ function playMove(kind) {
       break;
     case "wind": tone(190, 43, .30, "triangle", .17); break;
     case "kick": tone(225, 77, .16, "triangle", .13); break;
+    case "punch":
+    case "air-punch": tone(350, 124, .11, "triangle", .12); noiseHit(.08, .045, 850); break;
+    case "cane": tone(475, 123, .24, "sawtooth", .085); noiseHit(.09, .065, 670); break;
     case "air-kick": tone(420, 120, .23, "triangle", .13); break;
     case "low-kick": tone(176, 55, .25, "sawtooth", .05); break;
     default: tone(160, 75, .12, "triangle", .1);
@@ -400,6 +421,11 @@ function startMove(actor, move, slot = -1) {
   if (actor.action || actor.hurt || actor.stun || actor.guard || (slot >= 0 && actor.cooldowns[slot])) return false;
   if (slot >= 0) actor.cooldowns[slot] = move.cd;
   actor.action = { move, elapsed: 0, fired: false, face: actor.face };
+  if (move === punch) {
+    actor.action.alt = actor.punchHand === 1;
+    actor.punchHand ^= 1;
+  }
+  if (move.kind === "cane") tone(85, 235, .51, "triangle", .10);
   return true;
 }
 
@@ -419,7 +445,7 @@ function burst(x, y, color, count, force = 185) {
 
 function cast(actor, target, action) {
   const { move, face } = action;
-  if (castRosterMove(actor, target, action)) return;
+  if (castArtemMove(actor, target, action) || castRosterMove(actor, target, action)) return;
   const dist = Math.abs(target.x - actor.x);
   const [, , emitterX, emitterY] = poseDetails[actor.id][move.kind];
   const x = actor.x + face * emitterX;
@@ -452,14 +478,14 @@ function cast(actor, target, action) {
 }
 
 function attackRange(move, target) {
-  return move.range + fighters[target.id].hurtWidth * (move.kind === "punch" || kickKinds.has(move.kind) ? 1 : .40);
+  return move.range + fighters[target.id].hurtWidth * (move.kind === "punch" || move.kind === "air-punch" || kickKinds.has(move.kind) ? 1 : .40);
 }
 
 function withinReach(actor, target, move, face) {
   const gap = (target.x - actor.x) * face;
   if (gap <= 0 || gap > attackRange(move, target)) return false;
   if (move.kind === "low-kick") return target.y < 48;
-  if (move.kind === "air-kick") {
+  if (move.kind === "air-kick" || move.kind === "air-punch") {
     const foot = actor.y + poseDetails[actor.id][move.kind][3] - target.y;
     return foot > 1 && foot < fighters[target.id].height * .85;
   }
@@ -484,15 +510,18 @@ function applyHit(actor, target, move, face, push = move.push) {
   }
   const hitX = target.x - face * 34;
   const hitY = move.kind === "low-kick" ? ground - target.y - 34
-    : move.kind === "air-kick" ? ground - actor.y - poseDetails[actor.id][move.kind][3]
+    : move.kind === "air-kick" || move.kind === "air-punch" ? ground - actor.y - poseDetails[actor.id][move.kind][3]
     : ground - target.y - 154;
   const hitColor = blocked ? colors.white : move.color;
   const hitDuration = effectTimes.hit;
   const force = blocked || move.kind === "punch" ? .55 : 1;
   effects.push({ x: hitX, y: hitY, face, kind: "hit", reach: force, color: hitColor, duration: hitDuration, life: hitDuration });
   burst(hitX, hitY, hitColor, blocked ? 10 : 24, 305 * force);
-  shake = 9 * force;
-  tone(blocked ? 390 : 112, blocked ? 220 : 52, .16, "triangle", .16);
+  shake = Math.max(shake, blocked ? 5 : 10 + Math.min(7, damage * .28));
+  tone(blocked ? 435 : 130, blocked ? 185 : 43, .16, "triangle", .19);
+  tone(blocked ? 785 : 216, blocked ? 303 : 79, .085, "square", blocked ? .052 : .065, .012);
+  noiseHit(.11, blocked ? .075 : .11, blocked ? 1400 : 680);
+  if (!blocked) burst(hitX, hitY, "#fff0cd", 12, 380 * force);
   return blocked;
 }
 
@@ -521,7 +550,8 @@ function botInput(actor, target, dt, allowedMoves) {
     const options = fighters[actor.id].moves;
     const readyMoves = options.map((move, index) => ({ move, index }))
       .filter(({ move, index }) => (!allowedMoves || allowedMoves.has(move.kind)) && actor.cooldowns[index] <= 0 &&
-        (move.kind === "beer" ? !actor.buff && distance > 170 : distance < attackRange(move, target) - 12));
+        (move.kind === "beer" ? !actor.buff && distance > 170 :
+          move.kind === "carbonara" ? actor.life <= 80 && distance > 170 : distance < attackRange(move, target) - 12));
     if (target.action && distance < 390 && Math.random() < .28) actor.aiBlock = .38;
     else if (state === "fight" && (actor.heldProp ? distance < 745 : nearbyArenaProp(actor) && Math.random() < .28)) interact = true;
     else if (distance < attackRange(punch, target) - 18 && Math.random() < .48) {
@@ -571,8 +601,11 @@ function updateFighter(actor, target, control, dt) {
     actor.walking = 0;
     if (kick === kicks.air) actor.vx += actor.face * 290;
   } else if (!usedProp && free && !actor.guard && control.attack >= 0) {
-    const move = control.attack === 0 ? punch : fighters[actor.id].moves[control.attack - 1];
-    if (startMove(actor, move, control.attack - 1)) actor.walking = 0;
+    const move = control.attack === 0 ? (actor.y || actor.vy ? airPunch : punch) : fighters[actor.id].moves[control.attack - 1];
+    if (startMove(actor, move, control.attack - 1)) {
+      actor.walking = 0;
+      if (move === airPunch) actor.vx += actor.face * 175;
+    }
   }
   const speed = fighters[actor.id].speed;
   actor.x = clamp(actor.x + (actor.walking * speed + actor.vx) * dt, wall, arenaWidth - wall);
@@ -639,6 +672,7 @@ function updateGame(dt) {
     cast(actor, target, action);
   }
   if (!grapple) updateProjectiles(dt);
+  updateArtemStrikes(dt);
   updateHud();
   if (!grapple && !team.some((actor) => actor.life <= 0 && actor.slide) && (time <= 0 || a.life <= 0 || b.life <= 0)) finishRound();
   else if (state === "fight" && !grapple && a.life > 0 && b.life > 0) updatePassives(dt);
@@ -699,6 +733,10 @@ function drawChain(length, rise, color) {
 
 function drawEffect({ kind, x, y, face, reach, color, duration, life, tether }) {
   const t = 1 - life / duration;
+  if (kind === "one-c-drop") {
+    drawOneC(x, y, t);
+    return;
+  }
   const fade = Math.min(1, life / .28);
   ctx.save();
   ctx.translate(x, y);
@@ -790,6 +828,7 @@ function drawEffect({ kind, x, y, face, reach, color, duration, life, tether }) 
       break;
     }
     case "punch":
+    case "air-punch":
       polygon("#e59a50", [3, 22, 38, 8, reach, 4, reach * .83, 24, 39, 31, 8, 29, 48, 23]);
       polygon(colors.white, [9, 21, 47, 10, reach, 4, reach * .76, 17, 46, 22]);
       break;
@@ -806,6 +845,11 @@ function drawEffect({ kind, x, y, face, reach, color, duration, life, tether }) 
       }
       break;
     }
+    case "cane":
+      polygon("#9a5d44", [-45, -54, 46, -94, reach, -37, reach + 37, 8, 60, 25, -24, 49, 37, 6, reach - 33, -10, 38, -57]);
+      polygon("#fff0b0", [-15, -47, 52, -80, reach - 9, -35, reach + 19, 1, reach - 28, -10, 52, -58]);
+      glint(reach * .74, -26, 34, color);
+      break;
     case "hit": {
       const size = reach * (36 + 45 * t);
       ctx.rotate(t * .6);
@@ -821,7 +865,7 @@ function drawEffect({ kind, x, y, face, reach, color, duration, life, tether }) 
 
 function drawCharge(actor) {
   const action = actor.action;
-  if (!action || action.fired || action.move.kind === "punch" || kickKinds.has(action.move.kind)) return;
+  if (!action || action.fired || action.move.kind === "punch" || action.move.kind === "air-punch" || kickKinds.has(action.move.kind)) return;
   const { move, face } = action;
   const progress = action.elapsed / move.wait;
   const [, , emitterX, emitterY] = poseDetails[actor.id][move.kind];
@@ -856,7 +900,7 @@ function drawFighter(actor) {
     ({ name: poseName, image: frame } = forced);
   } else if (!down) {
     if (action && action.elapsed >= action.move.wait * .30) {
-      poseName = action.move.kind;
+      poseName = action.alt ? "punch-alt" : action.move.kind;
       frame = attackSprites[actor.id][poseName];
     } else if (actor.guard || (action && !action.fired && actor.id < 2)) {
       poseName = "block";
@@ -905,10 +949,6 @@ function drawFighter(actor) {
     ctx.drawImage(image, -width * offset, -height, width, height);
     ctx.filter = "none";
   }
-  if (actor.guard && actor.id !== 0 && actor.id !== 2) {
-    polygon("#acffffb0", [51, -247, 89, -211, 110, -161, 110, -113, 90, -66, 54, -44, 80, -77, 95, -124,
-      95, -158, 80, -199]);
-  }
   if (actor.guard && actor.id === 2) drawPhoneLight();
   ctx.restore();
   if (down) return;
@@ -941,7 +981,8 @@ function updateSpeech() {
     const x = 50 + (actor.x + actor.face * 34 - camera.x) * camera.zoom / viewWidth * 100;
     const height = defeatPose(actor)?.size[1] ?? fighters[actor.id].height;
     const headY = camera.groundY - (actor.y + height) * camera.zoom;
-    const y = headY < 106 ? Math.max(headY + 46, 96) : headY - 19;
+    const y = defeat?.loser === actor && actor.id === 3 ? Math.max(53, headY - 29) :
+      headY < 106 ? Math.max(headY + 46, 96) : headY - 19;
     const margin = (bubble.offsetWidth / 2 + 7) / canvas.clientWidth * 100;
     bubble.style.left = clamp(x, margin, 100 - margin) + "%";
     bubble.style.top = y / viewHeight * 100 + "%";
@@ -1072,7 +1113,7 @@ window.addEventListener("keydown", (event) => {
     if (!event.repeat) finishFatality();
     return;
   }
-  if (event.code === "Enter" && state !== "fight" && document.activeElement?.tagName !== "BUTTON") {
+  if (event.code === "Enter" && !ui.overlay.hidden && document.activeElement?.tagName !== "BUTTON") {
     event.preventDefault();
     if (!event.repeat) startFight();
   }
@@ -1107,6 +1148,10 @@ for (const button of document.querySelectorAll("[data-mode]")) {
 }
 ui.start.addEventListener("click", startFight);
 ui["skip-fatality"].addEventListener("click", finishFatality);
+ui["match-choose"].addEventListener("click", () => {
+  if (mode === "online") requestOnlineRedraft();
+  else byId("choose").click();
+});
 ui.pause.addEventListener("click", () => {
   togglePause();
   ui.pause.blur();
@@ -1180,6 +1225,7 @@ function frame(timestamp) {
     if (!document.hidden && !selection.open) {
       if (state === "slot") updateSlot(dt);
       if (defeat) updateDefeat(dt);
+      if (state === "victory") updateVictory(dt);
     }
     onlineRemote.pressed.clear();
     onlineRemote.dash.clear();

@@ -31,7 +31,7 @@ function startFatality(winner) {
   fatality = {
     winner, hero, loser: victim.id, face, wallX, readyX, t: 0,
     attackerX: attacker.x, attackerY: attacker.y, victimX: victim.x, victimY: victim.y,
-    duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, burgerFinisher.end][hero],
+    duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, burgerFinisher.end, artemFinisher.end][hero],
   };
   state = "fatality";
   effects = [];
@@ -45,17 +45,25 @@ function startFatality(winner) {
   tone(185, 74, .40, "square", .035, .08);
 }
 
-function finishFatality() {
+function finishFatality(celebrate = false) {
   if (isOnlineGuest()) {
     sendOnline({ type: "command", command: "skip" });
     return;
   }
   if (state !== "fatality") return;
   fatality.t = fatality.duration;
-  state = "matchEnd";
   shake = 0;
   particles = [];
   ui["fight-call"].textContent = "";
+  if (celebrate === true && victoryLengths[fatality.hero]) {
+    fatality.victoryTime = 0;
+    state = "victory";
+    syncControls();
+  } else showMatchEnd();
+}
+
+function showMatchEnd() {
+  state = "matchEnd";
   const winner = fighters[fatality.hero].name.toUpperCase();
   showOverlay("ФАТАЛИТИ", winner + " ПОБЕДИЛ", "Реванш");
   syncControls();
@@ -66,9 +74,10 @@ function finisherLayout() {
   const approach = smooth(progress(t, 0, .66));
   const x = mix(attackerX, readyX, approach);
   const y = ground - attackerY * (1 - approach);
-  const waitingX = clamp(readyX + face * [245, 230, 465, 325, 280][hero], wall, arenaWidth - wall);
+  const waitingX = clamp(readyX + face * [245, 230, 465, 325, 280, 365][hero], wall, arenaWidth - wall);
   const before = mix(victimX, waitingX, approach);
   const beforeY = ground - victimY * (1 - approach);
+  if (hero === 5) return artemFinisherLayout({ x, y, before, beforeY });
   if (hero >= 2) return rosterFinisherLayout({ x, y, before, beforeY, waitingX, approach });
   if (hero === 0) {
     const fly = progress(t, windFinisher.launch, windFinisher.slam);
@@ -111,7 +120,8 @@ function updateFatality(dt) {
   if (crossed(.92)) ui["fight-call"].textContent = "";
   const layout = finisherLayout();
   const { x, y } = layout;
-  if (fatality.hero >= 2) cueRosterFatality(crossed, layout);
+  if (fatality.hero === 5) cueArtemFatality(crossed, layout);
+  else if (fatality.hero >= 2) cueRosterFatality(crossed, layout);
   else if (fatality.hero === 0) {
     if (crossed(windFinisher.morph)) {
       tone(371, 580, .17, "square", .055);
@@ -125,8 +135,8 @@ function updateFatality(dt) {
     }
     if (crossed(windFinisher.slam)) {
       shake = 17;
-      burst(fatality.wallX - fatality.face * 33, ground - 114, "#a2ed67", 43, 510);
-      burst(fatality.wallX - fatality.face * 40, ground - 106, "#f5fbbb", 19, 360);
+      burst(fatality.wallX - fatality.face * 33, ground - 114, "#e74b57", 43, 510);
+      burst(fatality.wallX - fatality.face * 40, ground - 106, "#ffadb2", 19, 360);
       tone(82, 32, .36, "triangle", .21);
       tone(430, 67, .30, "square", .048, .035);
     }
@@ -147,7 +157,7 @@ function updateFatality(dt) {
     if (crossed(gulpFinisher.spit + .76)) tone(702, 470, .11, "triangle", .09);
     if (crossed(gulpFinisher.spit + 1.11)) tone(610, 389, .08, "triangle", .05);
   }
-  if (t >= fatality.duration) finishFatality();
+  if (t >= fatality.duration) finishFatality(true);
 }
 
 function paintFinisherSprite(image, fallback, { x, y, face, height, anchor = .5, stretch = 1, tall = 1, tilt = 0, alpha = 1 }) {
@@ -379,25 +389,25 @@ function drawSlime(wallX, face, t) {
   ctx.scale(face, 1);
   const spread = smooth(progress(t, 0, 1.25));
   ctx.scale(.60 + .55 * spread, 1);
-  polygon("#254433", [-205, 10, -190, -4, -152, -7, -142, -19, -94, -15, -73, -31, -40, -30, -10, -18, 1, 0,
+  polygon("#592936", [-205, 10, -190, -4, -152, -7, -142, -19, -94, -15, -73, -31, -40, -30, -10, -18, 1, 0,
     -6, 14, -67, 25, -159, 22, -178, 15]);
-  polygon("#77b74b", [-185, 6, -150, 2, -142, -10, -91, -6, -72, -22, -36, -22, -9, -9, -16, 5, -63, 18, -153, 17]);
-  polygon("#cbed71", [-160, 6, -125, 3, -114, -6, -90, -3, -72, -11, -56, -7, -63, 1, -104, 7, -142, 11]);
+  polygon("#b6314b", [-185, 6, -150, 2, -142, -10, -91, -6, -72, -22, -36, -22, -9, -9, -16, 5, -63, 18, -153, 17]);
+  polygon("#ff8891", [-160, 6, -125, 3, -114, -6, -90, -3, -72, -11, -56, -7, -63, 1, -104, 7, -142, 11]);
   const drip = spread * 56;
-  polygon("#4f793e", [-20, -188, -9, -207, 0, -188, 0, -59 + drip, -9, -47 + drip / 2, -13, -91,
+  polygon("#862940", [-20, -188, -9, -207, 0, -188, 0, -59 + drip, -9, -47 + drip / 2, -13, -91,
     -30, -78 + drip * .51, -38, -111, -54, -102, -60, -125, -49, -140, -35, -143]);
-  polygon("#a0d862", [-27, -177, -18, -168, -13, -137, -20, -123 + drip * .42, -25, -147, -44, -136, -39, -150]);
+  polygon("#f16c73", [-27, -177, -18, -168, -13, -137, -20, -123 + drip * .42, -25, -147, -44, -136, -39, -150]);
   for (let i = 0; i < 11; i++) {
     const flight = progress(t, 0, .43 + i * .03);
     const px = -i * (5 + flight * 7) - 13;
     const py = Math.min(-4 - i % 3 * 3, -142 - (i % 4) * 25 * flight + flight ** 2 * (120 + i % 4 * 18));
-    ctx.fillStyle = i % 2 ? "#9fd953" : "#5c8e42";
+    ctx.fillStyle = i % 2 ? "#e84b5f" : "#a52e46";
     ctx.fillRect(px, py, 7 + i % 3 * 4, 5 + i % 4 * 2);
   }
   if (t < .27) {
     ctx.globalAlpha = 1 - t / .27;
-    glint(-27, -114, 110 + t * 112, "#b5f876");
-    glint(-27, -114, 53 + t * 86, "#f8ffd0");
+    glint(-27, -114, 110 + t * 112, "#ffa3a7");
+    glint(-27, -114, 53 + t * 86, "#ffd2c9");
   }
   ctx.restore();
 }
@@ -461,12 +471,20 @@ function drawFatality() {
       x: targetX, y: targetY, face: -face, height: fighters[loser].height * size, tilt: tilt * -face, alpha: targetAlpha,
       tall: targetTall, stretch: targetStretch,
     });
-    if (t < [windFinisher.launch, gulpFinisher.bite, 1.15, 1.28, 1.28][hero]) {
+    if (t < [windFinisher.launch, gulpFinisher.bite, 1.15, 1.28, 1.28, 1.20][hero]) {
       for (let i = 0; i < 3; i++) {
         const angle = t * 8 + i * Math.PI * 2 / 3;
         glint(targetX + Math.cos(angle) * 46, targetY - fighters[loser].height - 13 + Math.sin(angle) * 13, 9, "#ffe48a");
       }
     }
+  }
+  if (fatality.victoryTime != null) {
+    drawVictory(layout);
+    return;
+  }
+  if (hero === 5) {
+    drawArtemFatality(layout);
+    return;
   }
   if (hero >= 2) {
     drawRosterFatality(layout);

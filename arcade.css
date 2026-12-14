@@ -305,7 +305,9 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
   margin: 13px 0 6px; color: var(--aqua); font-size: 9px;
   letter-spacing: .12em; text-transform: uppercase;
 }
-.pick-roster, .pick-arenas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.pick-roster, .pick-arenas { display: grid; gap: 6px; }
+.pick-roster { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.pick-arenas { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .pick-option {
   --pick-accent: var(--aqua);
   display: grid; align-content: start; gap: 4px; min-width: 0; padding: 4px;
@@ -376,6 +378,7 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
   .card-header { gap: 5px; }
 }
 @media (max-width: 380px) {
+  .pick-roster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fighter-hud img { width: 28px; }
   .name span { padding: 2px; margin-left: 1px; }
   .pause-exit, .cta { padding: 7px; }
