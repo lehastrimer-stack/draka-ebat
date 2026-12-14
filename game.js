@@ -105,8 +105,8 @@ const attackSprites = fighters.map(({ asset, moves }, id) => Object.fromEntries(
   [punch, { kind: "punch-alt" }, airPunch, ...Object.values(kicks), ...moves,
     ...(id === 5 ? [{ kind: "cane-windup" }] : [])].map(({ kind }) => {
     const image = new Image();
-    const newArt = kind === (id === 5 ? "punch" : "punch-alt");
-    image.src = "assets/" + asset + "-" + kind + ".png" + (newArt ? "?v=7" : "");
+    const revision = { punch: id === 5 ? "?v=7" : "?v=8", "punch-alt": "?v=8" }[kind] ?? "";
+    image.src = "assets/" + asset + "-" + kind + ".png" + revision;
     return [kind, image];
   }),
 ));
@@ -138,8 +138,7 @@ const poseDetails = [
     "walk-1": [.5, 286], "walk-2": [.5, 287], "walk-3": [.5, 286], block: [.5, 266] },
 ];
 poseDetails.forEach((poses) => {
-  const [offset, height, handX, handY] = poses.punch;
-  poses["punch-alt"] ??= [offset, height, handX, handY + 16];
+  poses["punch-alt"] ??= poses.punch;
   poses["air-punch"] = [.41, poses.punch[1] * .83, 73, 82];
 });
 const walkCycle = ["walk-1", "walk-2", "walk-3", "walk-2"];

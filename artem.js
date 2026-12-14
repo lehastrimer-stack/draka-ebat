@@ -133,25 +133,63 @@ function drawArtemPlane(x, y, face) {
   ctx.restore();
 }
 
+function drawArtemBlast(x, y, height, age, bomb) {
+  const fade = progress(age, bomb ? .43 : .27, bomb ? .86 : .60);
+  const grow = smooth(progress(age, 0, .20));
+  const cell = bomb ? 22 : 15;
+  const columns = bomb ? 12 : 11;
+  const rows = Math.ceil((height * .59 + 34) / cell);
+  const centerY = y - height * .48;
+  const fire = ["#442331", "#812e3b", "#d64835", "#f57c36", "#ffb74b", "#ffe37d", "#fff1c8"];
+  const smoke = ["#382032", "#49283a", "#673545", "#884351", "#a55a55", "#bb6d56", "#d28058"];
+  ctx.save();
+  ctx.translate(Math.round(x / cell) * cell, Math.round(centerY / cell) * cell);
+  ctx.scale(1 + .25 * grow, 1 + .16 * grow);
+  ctx.globalAlpha = 1 - fade;
+  for (let row = -rows; row <= rows; row++) {
+    for (let col = -columns; col <= columns; col++) {
+      const noise = ((col + 17) * 47 + (row + 17) * 71 + col * row * 13 + 1907) % 17 / 17;
+      const edge = Math.hypot(col / (columns - 1), row / rows);
+      if (edge > 1 + .20 * noise) continue;
+      const heat = clamp(Math.floor((1.12 - edge) * 6 + noise * 2 - grow), 0, fire.length - 1);
+      ctx.fillStyle = age > .22 + noise * .20 ? smoke[heat] : fire[heat];
+      ctx.fillRect(col * cell, row * cell, cell, cell);
+    }
+  }
+  for (let i = 0; i < 16; i++) {
+    const angle = i * Math.PI / 8;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const distance = 1 / Math.hypot(dx / columns, dy / rows) + grow * (2 + i % 4);
+    const px = Math.round(dx * distance) * cell;
+    const py = Math.round(dy * distance) * cell;
+    ctx.fillStyle = (age < .31 ? fire : smoke)[2 + i % 4];
+    ctx.fillRect(px, py, cell * (1 + i % 2), cell);
+  }
+  ctx.restore();
+}
+
 function drawArtemFatality({ x, y, targetX }) {
   const { t, face } = fatality;
   const { rockets, bomb } = artemFinisher;
-  if (t <= 2.12) {
-    const aiming = t >= .62;
-    finisherShadow(x, 104);
-    paintFinisherSprite(aiming ? artemLauncher : sprites[5], sprites[5], { x, y, face, height: 287, anchor: aiming ? .44 : .50 });
-  }
   if (t >= 2.06 && t < 4.12) drawArtemTank(t, face, targetX);
+  if (t >= 3.42 && t < 5.13) {
+    const flight = progress(t, 3.42, 5.13);
+    drawArtemPlane(targetX + face * mix(-780, 727, flight), -75 + Math.sin(flight * 3) * 86, face);
+  }
+  if (fatality.victoryTime == null) {
+    const aiming = t >= .62 && t <= 2.12;
+    finisherShadow(x, 104);
+    paintFinisherSprite(aiming ? artemLauncher : sprites[5], sprites[5], {
+      x, y, face, height: fighters[5].height, anchor: aiming ? .44 : .50,
+    });
+  }
   for (const launch of rockets) {
     const age = t - launch;
     if (age < 0 || age > .24) continue;
     const px = mix(x + face * 104, targetX, age / .24);
     const py = y - 193 + age * 250;
     polygon("#fff2a1", [px, py, px - face * 28, py - 12, px - face * 83, py + 1, px - face * 27, py + 12]);
-  }
-  if (t >= 3.42 && t < 5.13) {
-    const flight = progress(t, 3.42, 5.13);
-    drawArtemPlane(targetX + face * mix(-780, 727, flight), -75 + Math.sin(flight * 3) * 86, face);
   }
   if (t >= 4.06 && t < bomb) {
     const drop = progress(t, 4.06, bomb);
@@ -160,22 +198,13 @@ function drawArtemFatality({ x, y, targetX }) {
     ctx.fillStyle = "#3e354e"; ctx.fillRect(bx - 11, by - 23, 22, 38);
     ctx.fillStyle = "#ed8b72"; ctx.fillRect(bx - 11, by + 7, 22, 6);
   }
-  artemImpactTimes().forEach((time, index) => {
-    const age = t - time;
-    if (age < 0 || age > .78) return;
-    const p = age / .78;
-    for (let j = 0; j < 12; j++) {
-      const angle = j * Math.PI / 6;
-      const reach = 25 + p * (index === 4 ? 205 : 125);
-      ctx.save();
-      ctx.globalAlpha = 1 - p;
-      glint(targetX + Math.cos(angle) * reach, ground - 112 + Math.sin(angle) * reach * .79,
-        Math.max(4, (index === 4 ? 61 : 37) * (1 - p)), ["#fff4bf", "#ffb453", "#ff615c"][j % 3]);
-      ctx.restore();
-    }
-  });
   if (t > bomb) {
     ctx.fillStyle = "#241f31";
     for (let i = 0; i < 9; i++) ctx.fillRect(targetX + (i - 4) * 18, ground + (i * 13) % 17, 22, 5);
   }
+  artemImpactTimes().forEach((time, index) => {
+    const age = t - time;
+    if (age < 0 || age >= (index === 4 ? .86 : .60)) return;
+    drawArtemBlast(targetX, ground, fighters[fatality.loser].height, age, index === 4);
+  });
 }
