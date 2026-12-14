@@ -16,7 +16,8 @@
   <script defer src="menu-beats.js"></script>
   <script defer src="music.js"></script>
   <script defer src="menu.js"></script>
-  <script defer src="online.js?v=2"></script>
+  <script defer src="assets/peerjs-1.5.5.min.js"></script>
+  <script defer src="online.js?v=3"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -136,8 +137,8 @@
     </div>
     <p id="online-status" role="status">Каждый выбирает своего бойца. Арену выбирает создатель боя.</p>
     <label class="online-code" id="online-out-label" hidden>
-      <span id="online-out-caption">Код для друга</span>
-      <textarea id="online-out" rows="3" readonly spellcheck="false"></textarea>
+      Код комнаты
+      <input id="online-out" class="room-code" type="text" readonly spellcheck="false">
     </label>
     <div class="online-actions">
       <button type="button" class="cta" id="online-share" hidden>Скопировать ссылку</button>
@@ -147,8 +148,8 @@
       <input id="online-link" type="url" readonly>
     </label>
     <div id="online-in-group" hidden>
-      <label class="online-code"><span id="online-in-caption">Код от друга</span>
-        <textarea id="online-in" rows="3" maxlength="16000" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <label class="online-code">Код комнаты друга
+        <input id="online-in" class="room-code" type="text" maxlength="5" spellcheck="false" autocapitalize="characters" autocomplete="off" enterkeyhint="go" placeholder="K7M4Q">
       </label>
       <button type="button" class="cta" id="online-apply">Подключиться</button>
     </div>

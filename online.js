@@ -1,7 +1,9 @@
 "use strict";
 
 const onlineLobby = document.getElementById("online-lobby");
-const onlineCodePrefix = "DS2.";
+const roomAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const roomPeerPrefix = "draka-ebat-room-";
+const onlineChannelLabel = "draka-room-v1";
 const inviteField = "invite";
 const onlineRemote = { held: new Set(), pressed: new Set(), dash: new Set() };
 const onlineStates = new Set(["ready", "fight", "paused", "roundEnd", "matchEnd", "fatality", "slot"]);
@@ -23,7 +25,7 @@ function closeOnline() {
   if (!session) return;
   clearTimeout(session.timeout);
   session.channel?.close();
-  session.peer.close();
+  session.peer.destroy();
 }
 
 function onlineStatus(message) {
@@ -44,15 +46,12 @@ function setOnlineStep(step) {
   byId("online-ready").hidden = !drafting;
   byId("online-ready").disabled = localReady;
   byId("online-ready").textContent = localReady ? "Готово" : "Готов";
-  const showOutput = step === "answer-input" || step === "answer-ready";
+  const showOutput = step === "waiting";
   byId("online-out-label").hidden = !showOutput;
   byId("online-copy").hidden = !showOutput;
-  byId("online-share").hidden = step !== "answer-input";
+  byId("online-share").hidden = !showOutput;
   byId("online-link-label").hidden = true;
-  byId("online-in-group").hidden = step !== "offer-input" && step !== "answer-input";
-  byId("online-out-caption").textContent = step === "answer-ready" ? "Ответный код для друга" : "Код приглашения для друга";
-  byId("online-in-caption").textContent = step === "answer-input" ? "Ответный код друга" : "Код приглашения друга";
-  byId("online-apply").textContent = step === "answer-input" ? "Начать подключение" : "Получить ответный код";
+  byId("online-in-group").hidden = step !== "join";
 }
 
 function resetOnlineLobby(message = "После подключения каждый выбирает своего бойца. Арену выбирает создатель боя.") {
@@ -73,26 +72,20 @@ function onlineDisconnected(session, message) {
 
 function sendOnline(message) {
   const channel = onlineSession?.channel;
-  if (channel?.readyState === "open") channel.send(JSON.stringify(message));
+  if (channel?.open) channel.send(JSON.stringify(message));
 }
 
-function encodeOnlineCode(description) {
-  return onlineCodePrefix + btoa(JSON.stringify({ type: description.type, sdp: description.sdp }));
+function newRoomCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(5));
+  return Array.from(bytes, (byte) => roomAlphabet[byte % roomAlphabet.length]).join("");
 }
 
-function readOnlineCode(value, type) {
-  const code = value.replace(/\s/g, "");
-  if (code.startsWith("DS1.")) throw new Error("Это код старой версии. Обновите игру и создайте новое приглашение.");
-  if (!code.startsWith(onlineCodePrefix) || code.length > 16000) throw new Error("Проверь код и вставь его целиком.");
-  let description;
-  try { description = JSON.parse(atob(code.slice(onlineCodePrefix.length))); } catch {
-    throw new Error("Проверь код и вставь его целиком.");
+function readRoomCode(value) {
+  const code = value.trim().toUpperCase();
+  if (code.length !== 5 || [...code].some((letter) => !roomAlphabet.includes(letter))) {
+    throw new Error("Введи пятисимвольный код комнаты.");
   }
-  if (description?.type !== type || typeof description.sdp !== "string" ||
-      !description.sdp.startsWith("v=0") || !description.sdp.includes("m=application")) {
-    throw new Error(type === "offer" ? "Нужен код приглашения." : "Нужен ответный код друга.");
-  }
-  return { type, sdp: description.sdp };
+  return code;
 }
 
 function onlineInviteUrl(code) {
@@ -107,12 +100,11 @@ function openOnlineInvite() {
   const code = new URLSearchParams(location.hash.slice(1)).get(inviteField);
   if (code == null || onlineSession) return;
   resetOnlineLobby();
-  setOnlineStep("offer-input");
+  setOnlineStep("join");
   if (!onlineLobby.open) onlineLobby.showModal();
   try {
-    readOnlineCode(code, "offer");
-    byId("online-in").value = code;
-    onlineStatus("Код приглашения уже вставлен. Нажми «Получить ответный код».");
+    byId("online-in").value = readRoomCode(code);
+    onlineStatus("Код комнаты уже вставлен. Нажми «Подключиться».");
     byId("online-apply").focus();
   } catch (error) {
     onlineStatus(error.message);
@@ -123,28 +115,14 @@ function openOnlineInvite() {
   try { history.replaceState(history.state, "", url); } catch {}
 }
 
-function waitForOnlineCandidates(peer) {
-  if (peer.iceGatheringState === "complete") return Promise.resolve();
-  return new Promise((resolve) => {
-    const finish = () => {
-      clearTimeout(timeout);
-      peer.removeEventListener("icegatheringstatechange", change);
-      resolve();
-    };
-    const change = () => {
-      if (peer.iceGatheringState === "complete") finish();
-    };
-    const timeout = setTimeout(finish, 8000);
-    peer.addEventListener("icegatheringstatechange", change);
-  });
-}
-
 function attachOnlineChannel(session, channel) {
-  if (channel.label !== "draka" || session.channel) {
+  if (onlineSession !== session || channel.label !== onlineChannelLabel || session.channel) {
     channel.close();
     return;
   }
   session.channel = channel;
+  clearTimeout(session.timeout);
+  session.timeout = setTimeout(() => onlineDisconnected(session, "Не удалось соединиться с другом. Проверь код и попробуй другую сеть."), 22000);
   const openDraft = () => {
     if (onlineSession !== session) return;
     clearTimeout(session.timeout);
@@ -152,55 +130,83 @@ function attachOnlineChannel(session, channel) {
     updateOnlineDraft(session);
     byId("online-fighter").focus();
   };
-  if (channel.readyState === "open") openDraft();
-  else channel.addEventListener("open", openDraft, { once: true });
-  channel.addEventListener("message", ({ data }) => {
+  if (channel.open) openDraft();
+  else channel.once("open", openDraft);
+  channel.on("data", (data) => {
     if (onlineSession !== session || typeof data !== "string" || data.length > 64000) return;
     try { receiveOnline(session, JSON.parse(data)); } catch {
       onlineDisconnected(session, "Не удалось синхронизировать бой. Откройте одинаковую версию игры и подключитесь заново.");
     }
   });
-  channel.addEventListener("close", () => onlineDisconnected(session, "Соединение с другом закрыто."));
-}
-
-function createOnlineSession(role) {
-  if (!window.RTCPeerConnection) throw new Error("Браузер не поддерживает WebRTC.");
-  closeOnline();
-  const peer = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }], iceCandidatePoolSize: 1 });
-  const session = onlineSession = {
-    peer, role, fighter: null, remoteFighter: null, arena: null,
-    active: false, lastSnapshot: -Infinity, sounds: [], timeout: null,
-  };
-  peer.addEventListener("datachannel", ({ channel }) => attachOnlineChannel(session, channel));
-  peer.addEventListener("connectionstatechange", () => {
+  channel.on("close", () => onlineDisconnected(session, "Соединение с другом закрыто."));
+  channel.on("error", () => onlineDisconnected(session, "Прямое соединение не установилось. Попробуйте другую сеть."));
+  channel.peerConnection?.addEventListener("connectionstatechange", () => {
     if (onlineSession !== session) return;
-    if (peer.connectionState === "failed") {
+    const connection = channel.peerConnection.connectionState;
+    if (connection === "failed") {
       onlineDisconnected(session, "Прямое соединение не установилось. Попробуйте другую сеть.");
-    } else if (peer.connectionState === "disconnected") {
+    } else if (connection === "disconnected") {
       clearTimeout(session.timeout);
       session.timeout = setTimeout(() => onlineDisconnected(session, "Связь с другом потеряна."), 10000);
       resetOnlineInput();
       clearKeys();
-    } else if (peer.connectionState === "connected") {
+    } else if (connection === "connected" && channel.open) {
       clearTimeout(session.timeout);
     }
   });
-  if (role === "host") attachOnlineChannel(session, peer.createDataChannel("draka"));
-  return session;
 }
 
-async function prepareOnlineCode(session, description) {
-  await session.peer.setLocalDescription(description);
-  await waitForOnlineCandidates(session.peer);
-  if (onlineSession !== session || session.channel?.readyState === "open") return;
-  const code = encodeOnlineCode(session.peer.localDescription);
-  byId("online-out").value = code;
-  const host = session.role === "host";
-  if (host) byId("online-link").value = onlineInviteUrl(code);
-  setOnlineStep(host ? "answer-input" : "answer-ready");
-  onlineStatus(host
-    ? "Отправь ссылку другу. Когда он пришлёт ответный код, вставь его здесь."
-    : "Отправь ответный код создателю боя и дождись подключения.");
+function createOnlineSession(role, code, retries = 4) {
+  if (!window.RTCPeerConnection) throw new Error("Браузер не поддерживает WebRTC.");
+  if (!window.Peer) throw new Error("Не загрузилась библиотека подключения. Обнови страницу.");
+  closeOnline();
+  const id = role === "host" ? roomPeerPrefix + code : "draka-ebat-guest-" + crypto.randomUUID();
+  const peer = new Peer(id, {
+    secure: true,
+    config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] },
+  });
+  const session = onlineSession = {
+    peer, role, fighter: null, remoteFighter: null, arena: null,
+    active: false, lastSnapshot: -Infinity, sounds: [], timeout: null,
+  };
+  setOnlineStep("working");
+  onlineStatus(role === "host" ? "Создаём комнату…" : "Ищем комнату друга…");
+  session.timeout = setTimeout(() => onlineDisconnected(session, "Сервис подключения не ответил. Попробуй ещё раз."), 16000);
+  peer.once("open", () => {
+    if (onlineSession !== session) return;
+    clearTimeout(session.timeout);
+    if (role === "host") {
+      byId("online-out").value = code;
+      byId("online-link").value = onlineInviteUrl(code);
+      setOnlineStep("waiting");
+      onlineStatus("Отправь другу код комнаты или ссылку. Оставь эту вкладку открытой.");
+    } else {
+      try {
+        const channel = peer.connect(roomPeerPrefix + code, { label: onlineChannelLabel, reliable: true, serialization: "raw" });
+        if (!channel) throw new Error("Missing PeerJS data channel");
+        attachOnlineChannel(session, channel);
+      } catch {
+        onlineDisconnected(session, "Не удалось подключиться к комнате. Попробуй ещё раз.");
+      }
+    }
+  });
+  peer.on("connection", (channel) => {
+    if (role === "host") attachOnlineChannel(session, channel);
+    else channel.close();
+  });
+  peer.on("error", (error) => {
+    if (onlineSession !== session) return;
+    if (error.type === "unavailable-id" && role === "host" && retries > 0) {
+      createOnlineSession(role, newRoomCode(), retries - 1);
+    } else if (!session.channel?.open) {
+      onlineDisconnected(session, error.type === "peer-unavailable"
+        ? "Комната не найдена. Проверь код и попроси друга оставить комнату открытой."
+        : "Сервис подключения недоступен. Попробуй ещё раз.");
+    }
+  });
+  peer.on("disconnected", () => {
+    if (!session.channel?.open) onlineDisconnected(session, "Связь с сервисом подключения потеряна.");
+  });
 }
 
 function updateOnlineDraft(session) {
@@ -219,7 +225,7 @@ function startOnlineDraftMatch(session) {
 
 function confirmOnlineDraft() {
   const session = onlineSession;
-  if (onlineStep !== "draft" || session?.channel?.readyState !== "open" || session.fighter != null) return;
+  if (onlineStep !== "draft" || !session?.channel?.open || session.fighter != null) return;
   wakeAudio();
   session.fighter = Number(byId("online-fighter").value);
   if (session.role === "host") session.arena = Number(byId("online-arena").value);
@@ -293,8 +299,9 @@ function onlineInputChange(code, down, dash = false) {
 
 function sendOnlineSnapshot(timestamp, force = false) {
   const session = onlineSession;
-  if (session?.role !== "host" || !session.active || session.channel.readyState !== "open" ||
-      (!force && timestamp - session.lastSnapshot < 1000 / 30) || session.channel.bufferedAmount > 32000) return;
+  if (session?.role !== "host" || !session.active || !session.channel.open ||
+      (!force && timestamp - session.lastSnapshot < 1000 / 30) ||
+      session.channel.bufferSize > 2 || session.channel.dataChannel.bufferedAmount > 32000) return;
   session.lastSnapshot = timestamp;
   const snapshot = {
     type: "state", state, round, time, wins, clock, shake, team: team.map((actor) => ({ ...actor })),
@@ -357,49 +364,39 @@ function initOnline() {
   byId("online-ready").addEventListener("click", confirmOnlineDraft);
   window.addEventListener("hashchange", openOnlineInvite);
   byId("online-join").addEventListener("click", () => {
-    setOnlineStep("offer-input");
-    onlineStatus("Вставь код приглашения от друга.");
+    setOnlineStep("join");
+    onlineStatus("Введи пятисимвольный код комнаты друга.");
     byId("online-in").focus();
   });
-  byId("online-create").addEventListener("click", async () => {
+  byId("online-create").addEventListener("click", () => {
     wakeAudio();
-    let session;
     try {
-      session = createOnlineSession("host");
-      setOnlineStep("working");
-      onlineStatus("Готовим код приглашения…");
-      await prepareOnlineCode(session, await session.peer.createOffer());
+      createOnlineSession("host", newRoomCode());
     } catch (error) {
-      if (!session || onlineSession === session) resetOnlineLobby(error.message);
+      resetOnlineLobby(error.message);
     }
   });
-  byId("online-apply").addEventListener("click", async () => {
+  byId("online-apply").addEventListener("click", () => {
     wakeAudio();
-    const join = onlineStep === "offer-input";
-    let session = onlineSession;
     try {
-      const description = readOnlineCode(byId("online-in").value, join ? "offer" : "answer");
-      if (join) session = createOnlineSession("guest");
-      setOnlineStep("working");
-      onlineStatus(join ? "Готовим ответный код…" : "Соединяемся с другом…");
-      await session.peer.setRemoteDescription(description);
-      if (onlineSession !== session) return;
-      if (join) await prepareOnlineCode(session, await session.peer.createAnswer());
-      else if (session.channel.readyState !== "open") {
-        session.timeout = setTimeout(() => onlineDisconnected(session, "Подключение не ответило. Проверьте коды или попробуйте другую сеть."), 25000);
-      }
+      createOnlineSession("guest", readRoomCode(byId("online-in").value));
     } catch (error) {
-      if (onlineSession !== session) return;
-      if (onlineStep === "working" && join) closeOnline();
-      setOnlineStep(join ? "offer-input" : "answer-input");
+      closeOnline();
+      setOnlineStep("join");
       onlineStatus(error.message);
+    }
+  });
+  byId("online-in").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      byId("online-apply").click();
     }
   });
   byId("online-copy").addEventListener("click", async () => {
     const field = byId("online-out");
     try {
       await navigator.clipboard.writeText(field.value);
-      onlineStatus(onlineStep === "answer-ready" ? "Ответный код скопирован. Отправь его создателю боя." : "Код скопирован. Отправь его другу.");
+      onlineStatus("Код комнаты скопирован. Отправь его другу.");
     } catch {
       field.focus();
       field.select();
