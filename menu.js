@@ -125,12 +125,23 @@ function updateMenuDemo(dt) {
   living.forEach((a, index) => {
     for (let i = index + 1; i < living.length; i++) {
       const b = living[i];
-      if (Math.abs(a.demoLane - b.demoLane) < .31) separateFighters(a, b);
+      if (Math.abs(a.demoLane - b.demoLane) < .31) separateDemoFighters(a, b);
     }
   });
   for (const { actor, target, action } of casts) {
     if (actor.life > 0 && target.life > 0) tagDemoEffects(actor.demoLane, () => cast(actor, target, action));
   }
+}
+
+function separateDemoFighters(a, b) {
+  const spacing = Math.max(100, (fighters[a.id].hurtWidth + fighters[b.id].hurtWidth) * .93);
+  if (Math.abs(b.x - a.x) >= spacing || Math.abs(a.y - b.y) >= 70) return;
+  const midpoint = clamp((a.x + b.x) / 2, wall + spacing / 2, arenaWidth - wall - spacing / 2);
+  const direction = b.x >= a.x ? 1 : -1;
+  a.x = midpoint - direction * spacing / 2;
+  b.x = midpoint + direction * spacing / 2;
+  if (direction * b.vx < 0) b.vx = 0;
+  if (direction * a.vx > 0) a.vx = 0;
 }
 
 function onDemoLane(x, lane, draw) {

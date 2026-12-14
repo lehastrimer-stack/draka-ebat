@@ -498,7 +498,7 @@ function attackRange(move, target) {
 
 function withinReach(actor, target, move, face) {
   const gap = (target.x - actor.x) * face;
-  if (gap <= 0 || gap > attackRange(move, target)) return false;
+  if (gap < 0 || gap > attackRange(move, target)) return false;
   if (move.kind === "low-kick") return target.y < 48;
   if (move.kind === "air-kick" || move.kind === "air-punch") {
     const foot = actor.y + poseDetails[actor.id][move.kind][3] - target.y;
@@ -580,6 +580,12 @@ function botInput(actor, target, dt, allowedMoves) {
   return { walk: distance > 170 ? (target.x > actor.x ? 1 : -1) : 0, jump, block: actor.aiBlock > 0, attack, kick, interact };
 }
 
+function faceOpponent(actor, target) {
+  if (!actor.action && !actor.flight && !actor.slide && actor.x !== target.x) {
+    actor.face = target.x > actor.x ? 1 : -1;
+  }
+}
+
 function updateFighter(actor, target, control, dt) {
   for (const key of ["hurt", "stun", "buff", "flash", "lineTime", "blockstun", "recovery", "propThrow"]) actor[key] = Math.max(0, actor[key] - dt);
   if (actor.poison > 0) {
@@ -595,7 +601,7 @@ function updateFighter(actor, target, control, dt) {
     updatePounce(actor, target, dt);
     return;
   }
-  if (!actor.action) actor.face = target.x >= actor.x ? 1 : -1;
+  faceOpponent(actor, target);
   const free = !actor.action && !actor.hurt && !actor.stun && actor.life > 0;
   actor.guard = !actor.y && ((free && control.block) || actor.blockstun > 0);
   actor.walking = free && !actor.guard ? control.walk : 0;
@@ -637,17 +643,6 @@ function updateFighter(actor, target, control, dt) {
   }
 }
 
-function separateFighters(a, b) {
-  const spacing = Math.max(100, (fighters[a.id].hurtWidth + fighters[b.id].hurtWidth) * .93);
-  if (Math.abs(b.x - a.x) >= spacing || Math.abs(a.y - b.y) >= 70) return;
-  const midpoint = clamp((a.x + b.x) / 2, wall + spacing / 2, arenaWidth - wall - spacing / 2);
-  const direction = b.x >= a.x ? 1 : -1;
-  a.x = midpoint - direction * spacing / 2;
-  b.x = midpoint + direction * spacing / 2;
-  if (direction * b.vx < 0) b.vx = 0;
-  if (direction * a.vx > 0) a.vx = 0;
-}
-
 function updateGame(dt) {
   if (state === "demo") {
     updateMenuDemo(dt);
@@ -671,7 +666,8 @@ function updateGame(dt) {
       : isBot(index) ? botInput(actor, target, dt) : humanInput(index);
     updateFighter(actor, target, control, dt);
   });
-  separateFighters(a, b);
+  faceOpponent(a, b);
+  faceOpponent(b, a);
   const casts = [];
   team.forEach((actor) => {
     const action = actor.action;
