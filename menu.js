@@ -192,6 +192,7 @@ function showMainMenu() {
     closeOnline();
     mode = "cpu";
   }
+  squad = null;
   screenView = "menu";
   state = "demo";
   byId("game-screen").hidden = true;
@@ -298,6 +299,9 @@ function initMenu() {
   ];
   byId("controls-rows").innerHTML = actions.map(([name, slots]) => "<tr><th scope='row'>" + name + "</th>" +
     keysets.map(({ labels }) => "<td>" + slots.map((slot) => "<kbd>" + labels[slot] + "</kbd>").join(" ") + "</td>").join("") + "</tr>").join("");
+  const depthActions = [["Ходьба", [0, 1]], ["Вглубь и ближе", [10, 11]], ["Прыжок", [2]], ["Блок", [3]], ...actions.slice(3)];
+  byId("controls-depth-rows").innerHTML = depthActions.map(([name, slots]) => "<tr><th scope='row'>" + name + "</th>" +
+    squadKeysets.map(({ labels }) => "<td>" + slots.map((slot) => "<kbd>" + labels[slot] + "</kbd>").join(" ") + "</td>").join("") + "</tr>").join("");
   byId("show-controls").addEventListener("click", () => {
     playMenuTheme();
     controls.showModal();

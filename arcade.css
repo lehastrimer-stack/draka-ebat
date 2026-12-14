@@ -395,3 +395,32 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
 @media (prefers-reduced-motion: reduce) {
   #menu-title { transform: rotate(-3deg); filter: none; }
 }
+
+/* Режимы с глубиной: комната онлайн 2 на 2 и кнопки «вглубь/ближе» на телефоне. */
+.squad-lobby:not(.match-selection) { max-width: 700px; }
+#squad-status { color: var(--aqua); min-height: 2.5em; }
+.squad-code-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.squad-code-row .pause-exit { margin-bottom: 7px; }
+.squad-slots { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 12px 0; padding: 0; }
+.squad-slot {
+  --pick-accent: #77516e;
+  display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto auto; column-gap: 8px; align-items: center;
+  min-height: 62px; padding: 6px; background: #160e24; border: 1px solid #3d2a4b; border-left: 3px solid var(--pick-accent); border-radius: 4px;
+}
+.squad-slot img { grid-row: 1 / 4; width: 52px; aspect-ratio: 1; object-fit: cover; image-rendering: pixelated; }
+.squad-slot span { font-size: 8px; color: var(--muted); }
+.squad-slot b { font-size: 11px; color: var(--paper); }
+.squad-slot small { font-size: 8px; color: #dbc5df; }
+.squad-slot.is-ready small { color: var(--aqua); }
+.squad-slot.is-empty { grid-template-columns: 1fr; opacity: .6; }
+.squad-slot.is-empty span, .squad-slot.is-empty b { grid-row: auto; }
+.squad-roster { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.squad-arena { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 9px; }
+.squad-arena select { padding: 6px; color: var(--paper); background: #160e24; border: 1px solid #77516e; border-radius: 4px; font: inherit; }
+.controls-subtitle { margin: 18px 0 4px; font-size: 10px; color: var(--paper); }
+.touch-depth { display: none; }
+.squad-touch .touch-depth { display: block; }
+@media (max-width: 720px) {
+  .squad-roster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .squad-slots { grid-template-columns: 1fr; }
+}

@@ -142,7 +142,7 @@ function updateDefeat(dt) {
 function updatePassives(dt) {
   for (const actor of team) {
     if (actor.life <= 0) continue;
-    const enemy = team[1 - actor.index];
+    const enemy = enemyOf(actor);
     const passive = actor.passive;
     if (actor.id === 3) {
       passive.timer -= dt;
@@ -255,7 +255,7 @@ function updateSlot(dt) {
   slotSpin = null;
   state = "fight";
   if (!spin.heal) {
-    const enemy = team[1 - spin.actor.index];
+    const enemy = enemyOf(spin.actor);
     const face = Math.sign(enemy.x - spin.actor.x) || spin.actor.face;
     enemy.vx = face * 780;
     enemy.hurt = Math.max(enemy.hurt, .25);

@@ -186,7 +186,7 @@ function updateGameMusic() {
     scoreHushed = true;
     return;
   }
-  const cue = game ? ({ fight: "fight", fatality: "fatality", victory: "victory", roundEnd: "roundEnd", matchEnd: "matchEnd" })[state] : undefined;
+  const cue = game ? ({ fight: "fight", fatality: "fatality", victory: "victory", kings: "victory", roundEnd: "roundEnd", matchEnd: "matchEnd" })[state] : undefined;
   if (cue === activeCue) {
     if (scoreHushed && activeScore) activeScore.gain.gain.setTargetAtTime(activeScore.volume, audio.currentTime, .055);
     scoreHushed = false;

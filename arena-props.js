@@ -129,6 +129,7 @@ function drawArenaProp(kind, x, y, angle = 0, scale = 1) {
 }
 
 function arenaPropPlayers() {
+  if (squad) return team.filter((actor) => actor.life > 0 && squadLocalKeys(actor));
   if (mode === "local") return team;
   return [team[isOnlineGuest() ? 1 : 0]];
 }

@@ -77,7 +77,7 @@ function makeMatchPicker(root, { onFighter, onArena, onSide }) {
   });
   goshanSpectator.addEventListener("load", drawWindowPreview);
 
-  function render({ picks, labels, activeSide, arenaIndex, locked = false, canPickArena = true, ready = [] }) {
+  function render({ picks, labels, activeSide, arenaIndex, locked = false, canPickArena = true, ready = [], empty = [] }) {
     const arena = arenas[arenaIndex];
     background.src = "assets/" + arena.file;
     preview = { arenaIndex, picks };
@@ -96,8 +96,8 @@ function makeMatchPicker(root, { onFighter, onArena, onSide }) {
         image.style.setProperty("--fighter-size", fighter.height / 335);
       }
       side.querySelector(".pick-side-info span").textContent = labels[index];
-      side.querySelector("strong").textContent = fighter?.name ?? "Выбирает…";
-      side.querySelector("small").textContent = ready[index] ? "Готов" : fighter?.role ?? "";
+      side.querySelector("strong").textContent = fighter?.name ?? empty[index]?.[0] ?? "Выбирает…";
+      side.querySelector("small").textContent = ready[index] ? "Готов" : fighter?.role ?? empty[index]?.[1] ?? "";
       if (onSide) side.setAttribute("aria-pressed", String(index === activeSide));
     });
     cards.forEach((button, id) => {
@@ -126,26 +126,31 @@ function initSelection() {
   const picker = makeMatchPicker(byId("selection-picker"), {
     onFighter(id) {
       draft[slot] = id;
-      if (slot === 0) slot = 1;
+      if (slot === 0 && draftMode !== "ladder") slot = 1;
       render();
     },
     onArena(index) { draftArena = index; render(); },
-    onSide(side) { slot = side; render(); },
+    onSide(side) { slot = draftMode === "ladder" ? 0 : side; render(); },
   });
 
   function render() {
     for (const button of modeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.draftMode === draftMode));
     }
+    const ladder = draftMode === "ladder";
     picker.render({
-      picks: draft, activeSide: slot, arenaIndex: draftArena,
-      labels: ["Игрок 1", draftMode === "cpu" ? "Бот" : "Игрок 2"],
+      picks: ladder ? [draft[0], null] : draft, activeSide: slot, arenaIndex: draftArena,
+      labels: ["Игрок 1", draftMode === "cpu" ? "Бот" : ladder ? "Лестница" : "Игрок 2"],
+      empty: [null, ["Все бойцы", "HP ботов +25% за этап"]],
     });
-    status.textContent = slot === 0 ? "Выбери бойца для первого игрока." :
-      draftMode === "cpu" ? "Выбери бойца для бота." : "Выбери бойца для второго игрока.";
+    status.textContent = ladder ? "Выбери бойца и победи всех по очереди. Бот крепчает с каждым этапом." :
+      slot === 0 ? "Выбери бойца для первого игрока." :
+      draftMode === "cpu" ? "Выбери бойца для бота." :
+      draftMode === "coop" ? "Выбери бойца для второго игрока. Вдвоём против лестницы ботов." :
+      "Выбери бойца для второго игрока.";
   }
 
-  function open(requestedMode = mode) {
+  function open(requestedMode = squad?.kind ?? mode) {
     draft = [...lineup];
     draftMode = requestedMode;
     draftArena = selectedArena;
@@ -159,6 +164,7 @@ function initSelection() {
 
   modeButtons.forEach((button) => button.addEventListener("click", () => {
     draftMode = button.dataset.draftMode;
+    if (draftMode === "ladder") slot = 0;
     render();
   }));
   chooser.addEventListener("click", () => open());
@@ -176,7 +182,9 @@ function initSelection() {
   byId("selection-start").addEventListener("click", () => {
     resumeAfterClose = false;
     lineup = draft;
-    mode = draftMode;
+    const depthMode = draftMode === "ladder" || draftMode === "coop";
+    mode = draftMode === "ladder" ? "cpu" : draftMode === "coop" ? "local" : draftMode;
+    squad = depthMode ? makeLocalSquad(draftMode, draft) : null;
     selectedArena = draftArena;
     selection.close();
     showGameScreen();

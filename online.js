@@ -6,13 +6,14 @@ const roomPeerPrefix = "draka-ebat-seven-room-";
 const onlineChannelLabel = "draka-room-v4";
 const inviteField = "invite";
 const onlineRemote = { held: new Set(), pressed: new Set(), dash: new Set() };
-const onlineStates = new Set(["ready", "fight", "paused", "roundEnd", "matchEnd", "fatality", "victory", "slot"]);
+const onlineStates = new Set(["ready", "fight", "paused", "roundEnd", "matchEnd", "fatality", "victory", "slot", "kings"]);
 let onlineSession = null;
 let onlineStep = "choice";
 let onlinePicker;
 
 function resetOnlineInput() {
   for (const keys of Object.values(onlineRemote)) keys.clear();
+  resetSquadRemotes();
 }
 
 function isOnlineGuest() {
@@ -348,7 +349,7 @@ function receiveOnline(session, message) {
 
 function onlineInputChange(code, down, dash = false) {
   if (!isOnlineGuest()) return;
-  const slot = keysets[0].codes.indexOf(code);
+  const slot = bindings(0).codes.indexOf(code);
   if (slot !== -1) sendOnline({ type: "key", slot, down, dash });
 }
 
@@ -362,6 +363,7 @@ function sendOnlineSnapshot(timestamp, force = false) {
     type: "state", state, round, time, wins, clock, shake, team: team.map((actor) => ({ ...actor })),
     effects, particles: particles.slice(-64), floorScuffs, grapple, projectiles, passiveEvents, defeat, slotSpin, fatality, arenaProps,
     sounds: session.sounds.splice(0),
+    squad: squad && squadSnapshot(),
     call: ui["fight-call"].textContent,
     overlay: ui.overlay.hidden ? null : [ui["overlay-kicker"].textContent, ui["overlay-title"].textContent, ui.start.firstChild.textContent.trim()],
   };
@@ -373,13 +375,14 @@ function sendOnlineSnapshot(timestamp, force = false) {
 
 function applyOnlineSnapshot(snapshot) {
   const { team: actors, overlay } = snapshot;
-  if (!onlineStates.has(snapshot.state) || !Array.isArray(actors) || actors.length !== 2 ||
-      actors.some((actor, index) => actor?.id !== lineup[index] || actor?.index !== index ||
+  const size = squad ? actors?.length : 2;
+  if (!onlineStates.has(snapshot.state) || !Array.isArray(actors) || actors.length !== size || size < 2 || size > 4 ||
+      actors.some((actor, index) => (!squad && actor?.id !== lineup[index]) || !fighters[actor?.id] || actor?.index !== index ||
         !Array.isArray(actor.cooldowns) || !Number.isFinite(actor.x) || !Number.isFinite(actor.life)) ||
       !Array.isArray(snapshot.wins) || snapshot.wins.length !== 2) throw new Error("Invalid snapshot");
   const revive = (value) => {
     if (value && typeof value === "object") {
-      if (value.fighterRef === 0 || value.fighterRef === 1) return actors[value.fighterRef];
+      if (Number.isInteger(value.fighterRef) && actors[value.fighterRef]) return actors[value.fighterRef];
       for (const key of Object.keys(value)) value[key] = revive(value[key]);
     }
     return value;
@@ -387,6 +390,7 @@ function applyOnlineSnapshot(snapshot) {
   const renderControls = state !== snapshot.state || Boolean(fatality) !== Boolean(snapshot.fatality);
   team = revive(actors);
   ({ state, round, time, wins, clock, shake, fatality } = snapshot);
+  if (squad) applySquadSnapshot(snapshot.squad);
   effects = revive(snapshot.effects);
   particles = snapshot.particles;
   floorScuffs = snapshot.floorScuffs;

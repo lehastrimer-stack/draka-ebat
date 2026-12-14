@@ -223,7 +223,7 @@ function makeFighter(index, id = lineup[index]) {
 function resetRound(arena = arenas[selectedArena]) {
   arenaWidth = baseArenaWidth * (arena.backdropScale ?? 1);
   resetArenaProps(arena);
-  team = [makeFighter(0), makeFighter(1)];
+  team = squad ? makeSquadTeam() : [makeFighter(0), makeFighter(1)];
   resetRosterMoves();
   resetRoundEffects();
   fatality = null;
@@ -243,8 +243,10 @@ function ready() {
   state = "ready";
   wins = [0, 0];
   round = 1;
+  if (squad && onlineSession?.role !== "guest") resetSquadLadder();
   resetRound();
-  showOverlay("РАУНД " + pad(round), "ГОТОВ К БОЮ?", "Начать бой");
+  if (squad) showOverlay(...squadReadyText());
+  else showOverlay("РАУНД " + pad(round), "ГОТОВ К БОЮ?", "Начать бой");
   syncControls();
 }
 
@@ -259,10 +261,13 @@ function startFight() {
     return;
   }
   if (state === "fight" || state === "fatality" || state === "victory" || state === "slot") return;
-  if (state === "roundEnd") round++;
-  if (state === "matchEnd") {
-    wins = [0, 0];
-    round = 1;
+  if (squad) advanceSquad();
+  else {
+    if (state === "roundEnd") round++;
+    if (state === "matchEnd") {
+      wins = [0, 0];
+      round = 1;
+    }
   }
   resetRound();
   state = "fight";
@@ -293,7 +298,8 @@ function togglePause() {
 }
 
 function finishRound() {
-  if (state === "demo") return;
+  // В режимах с глубиной раунд завершает finishSquadRound: один упавший боец ещё не конец.
+  if (state === "demo" || squad) return;
   const [a, b] = team;
   const winner = Math.abs(a.life - b.life) < .001 ? -1 : Number(b.life > a.life);
   if (winner >= 0) wins[winner]++;
@@ -313,16 +319,17 @@ function finishRound() {
   tone(170, 53, .42, "triangle", .15);
 }
 
-function isBot(index) { return mode === "cpu" && index === 1; }
-function bindings(index) { return keysets[mode === "local" ? index : 0]; }
+function isBot(index) { return squad ? team?.[index]?.control === "bot" : mode === "cpu" && index === 1; }
+function bindings(index) { return (squad ? squadKeysets : keysets)[mode === "local" ? index : 0]; }
 
 function renderCards() {
   ui.cards.innerHTML = team.map(({ id }, index) => {
     const fighter = fighters[id];
     const computer = isBot(index);
-    const remote = mode === "online" && index !== (isOnlineGuest() ? 1 : 0);
-    const keys = bindings(index).labels;
-    const controls = computer ? "БОТ" : remote ? "ДРУГ" :
+    const squadKeys = squad && squadLocalKeys(team[index]);
+    const remote = squad ? !computer && !squadKeys : mode === "online" && index !== (isOnlineGuest() ? 1 : 0);
+    const keys = squad ? (squadKeys || squadKeysets[0]).labels : bindings(index).labels;
+    const controls = computer ? "БОТ" : remote ? (squad ? squadTag(team[index]) : "ДРУГ") : squad ? squadControlsText(keys) :
       "<kbd>" + keys[0] + "</kbd> <kbd>" + keys[1] + "</kbd> ходьба · <kbd>" + keys[2] +
       "</kbd> прыжок · <kbd>" + keys[3] + "</kbd> блок · <kbd>" + keys[4] + "</kbd> рука · <kbd>" + keys[8] + "</kbd> нога";
     const moves = fighter.moves.map((move, slot) =>
@@ -342,8 +349,8 @@ function syncControls() {
   const arenaName = arenas[selectedArena].name;
   byId("arena-name").textContent = arenaName;
   canvas.setAttribute("aria-label", "Арена «" + arenaName + "»");
-  ui["pause-exit"].hidden = state !== "paused" && state !== "matchEnd";
-  ui["match-choose"].hidden = state !== "matchEnd";
+  ui["pause-exit"].hidden = state !== "paused" && state !== "matchEnd" && state !== "kings";
+  ui["match-choose"].hidden = state !== "matchEnd" && state !== "kings";
   ui.stage.classList.toggle("is-paused", state === "paused");
   ui.stage.classList.toggle("fatality", Boolean(fatality));
   ui.pause.hidden = state === "fatality" || state === "victory";
@@ -351,12 +358,18 @@ function syncControls() {
   ui.pause.disabled = !playing;
   ui.pause.setAttribute("aria-pressed", String(state === "paused"));
   syncTouchControls();
-  byId("match-modes").hidden = mode === "online";
+  byId("match-modes").hidden = mode === "online" || Boolean(squad);
+  document.querySelector(".guide-head span").textContent = squad?.ladder
+    ? "Лестница: каждый этап новый бот, его HP растёт на 25% за этап. Победи всех."
+    : squad ? "Командный бой до двух побед. Ходи вглубь арены, чтобы зайти сбоку."
+    : "Матч до двух побед. Фаталити после решающего нокаута.";
   byId("choose").hidden = mode === "online";
   for (const button of document.querySelectorAll("[data-mode]")) {
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   }
-  hud.forEach((meter, index) => {
+  if (squad) syncSquadHud();
+  else hud.forEach((meter, index) => {
+    hud[index].wins.hidden = false;
     const fighter = fighters[team[index].id];
     meter.name.textContent = fighter.name.toUpperCase();
     meter.shell.style.setProperty("--fighter", fighter.color);
@@ -368,8 +381,23 @@ function syncControls() {
   updateHud();
 }
 
+function updateMoveCard(fighter, index) {
+  moveCards[index]?.forEach((card, slot) => {
+    const remaining = fighter.cooldowns[slot];
+    const cooldown = Math.ceil(remaining);
+    card.classList.toggle("cooling", cooldown > 0);
+    card.style.setProperty("--charge", (1 - remaining / fighters[fighter.id].moves[slot].cd) * 100 + "%");
+    const key = card.querySelector("kbd");
+    if (key) key.textContent = cooldown ? cooldown + " c" : key.dataset.key;
+  });
+}
+
 function updateHud() {
   if (state === "demo") return;
+  if (squad) {
+    updateSquadHud();
+    return;
+  }
   ui.timer.textContent = pad(Math.ceil(time));
   ui.timer.classList.toggle("urgent", time <= 10);
   ui.round.textContent = "РАУНД " + pad(round);
@@ -381,14 +409,7 @@ function updateHud() {
     hp.classList.toggle("powered", fighter.buff > 0);
     markers.setAttribute("aria-label", "Выиграно раундов: " + wins[index]);
     Array.from(markers.children).forEach((marker, slot) => marker.classList.toggle("won", wins[index] > slot));
-    moveCards[index]?.forEach((card, slot) => {
-      const remaining = fighter.cooldowns[slot];
-      const cooldown = Math.ceil(remaining);
-      card.classList.toggle("cooling", cooldown > 0);
-      card.style.setProperty("--charge", (1 - remaining / fighters[fighter.id].moves[slot].cd) * 100 + "%");
-      const key = card.querySelector("kbd");
-      if (key) key.textContent = cooldown ? cooldown + " c" : key.dataset.key;
-    });
+    updateMoveCard(fighter, index);
   });
 }
 
@@ -569,6 +590,7 @@ function humanInput(index, held = input, taps = pressed, dash = dashRequests) {
     attack: attacks.slice(0, 4).findIndex((key) => taps.has(key)),
     kick: taps.has(attacks[4]),
     interact: taps.has(attacks[5]),
+    depth: Number(held.has(attacks[7])) - Number(held.has(attacks[6])),
   };
 }
 
@@ -665,6 +687,10 @@ function updateFighter(actor, target, control, dt) {
 function updateGame(dt) {
   if (state === "demo") {
     updateMenuDemo(dt);
+    return;
+  }
+  if (squad) {
+    updateSquad(dt);
     return;
   }
   if (state !== "fight") return;
@@ -1010,14 +1036,18 @@ function drawFighter(actor) {
 function updateSpeech() {
   if (state === "demo") return;
   const active = state === "fight" || Boolean(defeat);
+  speechBubbles.forEach((bubble, index) => { if (index >= team.length) bubble.hidden = true; });
   team.forEach((actor, index) => {
     const bubble = speechBubbles[index];
+    if (!bubble) return;
+    const scale = squad ? squadLaneScale(actor.lane) : 1;
+    const lift = squad ? squadLaneY(actor.lane) - ground : 0;
     bubble.hidden = !active || !actor.lineTime || (actor.life <= 0 && defeat?.loser !== actor);
     if (bubble.hidden) return;
     if (bubble.textContent !== actor.line) bubble.textContent = actor.line;
-    const x = 50 + (actor.x + actor.face * 34 - camera.x) * camera.zoom / viewWidth * 100;
+    const x = 50 + (actor.x + actor.face * 34 * scale - camera.x) * camera.zoom / viewWidth * 100;
     const height = defeatPose(actor)?.size[1] ?? fighters[actor.id].height;
-    const headY = camera.groundY - (actor.y + height) * camera.zoom;
+    const headY = camera.groundY + (lift - (actor.y + height) * scale) * camera.zoom;
     const y = defeat?.loser === actor && actor.id === 3 ? Math.max(53, headY - 29) :
       headY < 106 ? Math.max(headY + 46, 96) : headY - 19;
     const margin = (bubble.offsetWidth / 2 + 7) / canvas.clientWidth * 100;
@@ -1047,9 +1077,9 @@ function updateCamera(dt) {
     updateMenuCamera(dt);
     return;
   }
-  const [a, b] = fatality ? fatalityFocus() : team;
-  const left = Math.min(a.x, b.x);
-  const right = Math.max(a.x, b.x);
+  const focus = fatality ? fatalityFocus() : squad ? squadCameraFocus() : team;
+  const left = Math.min(...focus.map(({ x }) => x));
+  const right = Math.max(...focus.map(({ x }) => x));
   const span = right - left;
   const minZoom = viewWidth / arenaWidth;
   const fit = clamp(viewWidth / (span + 224), minZoom, 1);
@@ -1063,7 +1093,7 @@ function updateCamera(dt) {
   const maxX = Math.min(arenaWidth - half, left - edgePad + half);
   const desiredX = (left + right) / 2;
   camera.x = clamp(camera.x + (desiredX - camera.x) * (1 - Math.exp(-8 * dt)), minX, Math.max(minX, maxX));
-  const jump = Math.max(a.y, b.y);
+  const jump = Math.max(...focus.map(({ y }) => y));
   const desiredGround = ground - (1 - camera.zoom) * 37 + jump * camera.zoom * .31;
   camera.groundY += (desiredGround - camera.groundY) * (1 - Math.exp(-6 * dt));
 }
@@ -1084,6 +1114,7 @@ function drawScene() {
   if (arenaPropsEnabled && state !== "demo") drawArenaProps();
   if (state === "demo") drawMenuBattle();
   else if (fatality) drawFatality();
+  else if (squad) drawSquadBattle();
   else {
     team.forEach(drawFighter);
     if (arenaPropsEnabled) team.forEach(drawHeldArenaProp);
@@ -1092,7 +1123,7 @@ function drawScene() {
     drawRosterCombat();
     drawRoundEffects();
   }
-  if (state !== "demo") particles.forEach((p) => {
+  if (state !== "demo" && !squad) particles.forEach((p) => {
     ctx.globalAlpha = p.life / p.max;
     ctx.fillStyle = p.color;
     ctx.fillRect(p.x, p.y, p.size * 1.7, p.size);
@@ -1158,7 +1189,7 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     if (!event.repeat) togglePause();
   }
-  if (state === "fight" && gameKeys.has(event.code)) {
+  if (state === "fight" && (squad ? squadGameKeys : gameKeys).has(event.code)) {
     event.preventDefault();
     if (!event.repeat) press(event.code);
   }
@@ -1178,22 +1209,25 @@ document.addEventListener("visibilitychange", () => {
 
 for (const button of document.querySelectorAll("[data-mode]")) {
   button.addEventListener("click", () => {
-    if (mode === button.dataset.mode) return;
+    if (mode === button.dataset.mode && !squad) return;
     mode = button.dataset.mode;
+    squad = null;
     ready();
   });
 }
 ui.start.addEventListener("click", startFight);
 ui["skip-fatality"].addEventListener("click", finishFatality);
 ui["match-choose"].addEventListener("click", () => {
-  if (mode === "online") requestOnlineRedraft();
-  else byId("choose").click();
+  if (mode === "online") {
+    if (squad) squadBackToLobby();
+    else requestOnlineRedraft();
+  } else byId("choose").click();
 });
 ui.pause.addEventListener("click", () => {
   togglePause();
   ui.pause.blur();
 });
-keysets.forEach(({ codes }, side) => {
+keysets.forEach((_, side) => {
   const pad = document.createElement("div");
   pad.className = "touch-pad";
   pad.setAttribute("role", "group");
@@ -1203,35 +1237,38 @@ keysets.forEach(({ codes }, side) => {
   const attacks = document.createElement("div");
   movement.className = "touch-movement";
   attacks.className = "touch-attacks";
-  touchLabels.forEach((label, index) => {
+  [...touchLabels, "Вглубь", "Ближе"].forEach((label, index) => {
     if (!arenaPropsEnabled && index === 9) return;
     const button = document.createElement("button");
-    const code = codes[index];
+    const code = () => (squad ? squadKeysets : keysets)[side].codes[index];
     button.type = "button";
     button.textContent = label;
+    if (index >= 10) button.className = "touch-depth";
     if (index < 2) button.setAttribute("aria-label", index === 0 ? "Влево" : "Вправо");
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
-      if (state !== "fight" || event.button !== 0) return;
+      if (state !== "fight" || event.button !== 0 || (index >= 10 && !squad)) return;
       button.setPointerCapture(event.pointerId);
-      touchPointers.set(event.pointerId, code);
+      touchPointers.set(event.pointerId, code());
       button.classList.add("is-held");
-      press(code);
+      press(code());
     });
     for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
       button.addEventListener(event, ({ pointerId }) => {
-        if (!touchPointers.delete(pointerId) || [...touchPointers.values()].includes(code)) return;
-        release(code);
+        const held = touchPointers.get(pointerId);
+        if (!touchPointers.delete(pointerId) || [...touchPointers.values()].includes(held)) return;
+        release(held);
         button.classList.remove("is-held");
       });
     }
-    (index < 4 ? movement : attacks).append(button);
+    (index < 4 || index >= 10 ? movement : attacks).append(button);
   });
   pad.append(movement, attacks);
   ui.touch.append(pad);
 });
 function syncTouchControls() {
   ui.touch.hidden = !touchInput || (state !== "fight" && state !== "paused");
+  ui.touch.classList.toggle("squad-touch", Boolean(squad));
   ui.touch.lastElementChild.hidden = mode !== "local";
   const firstPad = ui.touch.firstElementChild;
   firstPad.dataset.player = isOnlineGuest() ? "Игрок 2" : "Игрок 1";
@@ -1251,6 +1288,7 @@ document.addEventListener("pointerdown", (event) => { if (event.pointerType === 
 ready();
 initSelection();
 initOnline();
+initSquadOnline();
 initMenu();
 let previousTime = performance.now();
 function frame(timestamp) {
@@ -1267,6 +1305,7 @@ function frame(timestamp) {
     }
     onlineRemote.pressed.clear();
     onlineRemote.dash.clear();
+    clearSquadRemoteTaps();
     animateEffects(dt);
     sendOnlineSnapshot(timestamp);
   }
