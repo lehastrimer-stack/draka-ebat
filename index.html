@@ -6,18 +6,18 @@
   <meta name="theme-color" content="#10081e">
   <title>Драка ебать</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="arcade.css">
+  <link rel="stylesheet" href="arcade.css?v=4">
   <script defer src="fatality.js"></script>
   <script defer src="roster-moves.js"></script>
   <script defer src="roster-fatality.js"></script>
   <script defer src="round-effects.js"></script>
   <script defer src="locations.js"></script>
-  <script defer src="selection.js"></script>
+  <script defer src="selection.js?v=2"></script>
   <script defer src="menu-beats.js"></script>
   <script defer src="music.js"></script>
   <script defer src="menu.js"></script>
   <script defer src="assets/peerjs-1.5.5.min.js"></script>
-  <script defer src="online.js?v=3"></script>
+  <script defer src="online.js?v=4"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -125,10 +125,7 @@
       <h2 id="online-title">ОНЛАЙН НА ДВОИХ</h2>
       <form method="dialog"><button class="selection-close" aria-label="Закрыть онлайн">×</button></form>
     </header>
-    <div class="online-options" id="online-options" hidden>
-      <label>Твой боец <select id="online-fighter"></select></label>
-      <label id="online-arena-label">Арена <select id="online-arena"></select></label>
-    </div>
+    <div id="online-options" hidden></div>
     <div class="online-actions">
       <button type="button" class="cta" id="online-create">Создать бой</button>
       <button type="button" class="pause-exit" id="online-join">Войти по коду</button>
@@ -154,7 +151,7 @@
       <button type="button" class="cta" id="online-apply">Подключиться</button>
     </div>
   </dialog>
-  <dialog id="selection" class="selection" aria-labelledby="selection-title">
+  <dialog id="selection" class="selection match-selection" aria-labelledby="selection-title">
     <header class="selection-head">
       <h2 id="selection-title">БОЙЦЫ И АРЕНА</h2>
       <button type="button" class="selection-close" id="selection-close" aria-label="Закрыть выбор">×</button>
@@ -163,10 +160,7 @@
       <button type="button" data-draft-mode="cpu" aria-pressed="true">Против бота</button>
       <button type="button" data-draft-mode="local" aria-pressed="false">На двоих</button>
     </div>
-    <div class="matchup" id="matchup" role="group" aria-label="Кого выбрать"></div>
-    <div class="roster" id="roster" role="group" aria-label="Список бойцов"></div>
-    <h3 id="arena-heading">Арена</h3>
-    <div class="arena-picks" id="arena-picks" role="group" aria-labelledby="arena-heading"></div>
+    <div id="selection-picker"></div>
     <footer class="selection-foot">
       <p id="selection-status" role="status"></p>
       <button type="button" class="cta" id="selection-start">Начать бой <span aria-hidden="true">↵</span></button>

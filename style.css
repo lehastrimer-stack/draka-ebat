@@ -175,32 +175,10 @@ kbd { display: inline-flex; min-width: 21px; justify-content: center; padding: 2
 .selection-head h2 { font-size: clamp(24px, 5vw, 43px); margin: 0; letter-spacing: .05em; }
 .selection-close { border: 1px solid var(--line); background: #292f2c; padding: 1px 9px 5px; font-size: 24px; line-height: 1; }
 .selection-modes { width: fit-content; margin: 10px 0 13px; }
-.matchup, .roster { display: grid; gap: 8px; }
-.matchup { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
-.matchup-slot {
-  display: flex; align-items: center; gap: 9px; text-align: left; min-width: 0;
-  padding: 5px; background: #111716; border: 1px solid #485650;
-}
-.matchup-slot[aria-pressed="true"], .roster-card[aria-pressed="true"] { border-color: var(--fighter); box-shadow: inset 0 0 0 1px var(--fighter); }
-.matchup-slot img { width: 43px; height: 43px; object-fit: cover; background: #2a342c; image-rendering: pixelated; }
-.matchup-slot small, .matchup-slot strong { display: block; }
-.matchup-slot small, .roster-card small, .selection-foot p { color: var(--muted); font-size: 11px; }
-.matchup-slot strong { color: var(--fighter); font-size: clamp(13px, 2.6vw, 19px); }
-.roster { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
-.roster-card {
-  position: relative; display: grid; grid-template-rows: 1fr auto auto auto; min-width: 0;
-  padding: 8px 4px 5px; background: radial-gradient(ellipse at 45% 28%, #32423a, #171b1b 65%);
-  border: 1px solid #434c47; text-align: center;
-}
-.roster-card img { width: 100%; height: calc(clamp(90px, 21vw, 185px) * var(--fighter-size)); align-self: end; object-fit: contain; image-rendering: pixelated; }
-.roster-name { color: var(--fighter); font: 900 clamp(12px, 3.2vw, 23px) Impact, "Arial Narrow", sans-serif; text-transform: uppercase; }
-.roster-picks { min-height: 15px; color: var(--paper); font-size: 10px; font-weight: 700; margin-top: 3px; }
 .selection-foot { margin-top: 13px; }
 .passive-tip { margin-top: 8px; color: var(--muted); font-size: 11px; }
 .passive-tip b { color: var(--fighter); margin-right: 4px; }
 @media (max-width: 490px) {
   .selection-head h2 { font-size: 26px; }
-  .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .roster-card img { height: calc(min(13dvh, 105px) * var(--fighter-size)); }
   .selection-foot .cta { flex: none; }
 }

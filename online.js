@@ -9,6 +9,7 @@ const onlineRemote = { held: new Set(), pressed: new Set(), dash: new Set() };
 const onlineStates = new Set(["ready", "fight", "paused", "roundEnd", "matchEnd", "fatality", "slot"]);
 let onlineSession = null;
 let onlineStep = "choice";
+let onlinePicker;
 
 function resetOnlineInput() {
   for (const keys of Object.values(onlineRemote)) keys.clear();
@@ -36,13 +37,13 @@ function setOnlineStep(step) {
   onlineStep = step;
   const drafting = step === "draft";
   const localReady = drafting && onlineSession.fighter != null;
+  onlineLobby.classList.toggle("match-selection", drafting);
+  byId("online-title").textContent = drafting ? "БОЙЦЫ И АРЕНА" : "ОНЛАЙН НА ДВОИХ";
   byId("online-create").hidden = step !== "choice";
   byId("online-join").hidden = step !== "choice";
   byId("online-reset").hidden = step === "choice";
+  byId("online-reset").textContent = drafting ? "Выйти из комнаты" : "Начать заново";
   byId("online-options").hidden = !drafting;
-  byId("online-arena-label").hidden = onlineSession?.role !== "host";
-  byId("online-fighter").disabled = localReady;
-  byId("online-arena").disabled = localReady;
   byId("online-ready").hidden = !drafting;
   byId("online-ready").disabled = localReady;
   byId("online-ready").textContent = localReady ? "Готово" : "Готов";
@@ -128,7 +129,8 @@ function attachOnlineChannel(session, channel) {
     clearTimeout(session.timeout);
     setOnlineStep("draft");
     updateOnlineDraft(session);
-    byId("online-fighter").focus();
+    sendOnlineDraftPreview(session);
+    onlinePicker.focus();
   };
   if (channel.open) openDraft();
   else channel.once("open", openDraft);
@@ -167,6 +169,8 @@ function createOnlineSession(role, code, retries = 4) {
   });
   const session = onlineSession = {
     peer, role, fighter: null, remoteFighter: null, arena: null,
+    fighterPick: role === "host" ? 0 : 1, remotePick: null,
+    arenaPick: role === "host" ? selectedArena : 0,
     active: false, lastSnapshot: -Infinity, sounds: [], timeout: null,
   };
   setOnlineStep("working");
@@ -210,10 +214,26 @@ function createOnlineSession(role, code, retries = 4) {
 }
 
 function updateOnlineDraft(session) {
-  const friend = session.remoteFighter == null ? "" : " Друг готов, его боец — " + fighters[session.remoteFighter].name + ".";
-  const arena = session.role === "guest" && session.arena != null ? " Арена — " + arenas[session.arena].name + "." : "";
-  const prompt = session.role === "host" ? "Выбери бойца и арену." : "Выбери своего бойца.";
-  onlineStatus((session.fighter == null ? prompt : "Ты готов. Ждём начала боя.") + friend + arena);
+  const host = session.role === "host";
+  const local = session.fighter ?? session.fighterPick;
+  const remote = session.remoteFighter ?? session.remotePick;
+  const localReady = session.fighter != null;
+  const remoteReady = session.remoteFighter != null;
+  onlinePicker.render({
+    picks: host ? [local, remote] : [remote, local],
+    labels: host ? ["Ты", "Друг"] : ["Друг", "Ты"],
+    ready: host ? [localReady, remoteReady] : [remoteReady, localReady],
+    activeSide: host ? 0 : 1,
+    arenaIndex: session.arena ?? session.arenaPick,
+    locked: localReady,
+    canPickArena: host,
+  });
+  onlineStatus(localReady ? "Ждём, пока друг подтвердит выбор." :
+    host ? "Выбери своего бойца и арену." : "Выбери своего бойца. Арену выбирает друг.");
+}
+
+function sendOnlineDraftPreview(session) {
+  sendOnline({ type: "draft-preview", fighter: session.fighterPick, arena: session.arenaPick });
 }
 
 function startOnlineDraftMatch(session) {
@@ -227,8 +247,8 @@ function confirmOnlineDraft() {
   const session = onlineSession;
   if (onlineStep !== "draft" || !session?.channel?.open || session.fighter != null) return;
   wakeAudio();
-  session.fighter = Number(byId("online-fighter").value);
-  if (session.role === "host") session.arena = Number(byId("online-arena").value);
+  session.fighter = session.fighterPick;
+  if (session.role === "host") session.arena = session.arenaPick;
   setOnlineStep("draft");
   updateOnlineDraft(session);
   sendOnline({ type: "draft-ready", fighter: session.fighter, arena: session.arena });
@@ -251,6 +271,15 @@ function enterOnlineMatch(session, picks, arena) {
 }
 
 function receiveOnline(session, message) {
+  if (message.type === "draft-preview" && !session.active && session.remoteFighter == null &&
+      Number.isInteger(message.fighter) && fighters[message.fighter]) {
+    session.remotePick = message.fighter;
+    if (session.role === "guest" && Number.isInteger(message.arena) && arenas[message.arena]) {
+      session.arenaPick = message.arena;
+    }
+    if (onlineStep === "draft") updateOnlineDraft(session);
+    return;
+  }
   if (message.type === "draft-ready" && !session.active && session.remoteFighter == null &&
       Number.isInteger(message.fighter) && fighters[message.fighter]) {
     if (session.role === "guest") {
@@ -351,8 +380,20 @@ function applyOnlineSnapshot(snapshot) {
 }
 
 function initOnline() {
-  byId("online-fighter").replaceChildren(...fighters.map(({ name }, i) => new Option(name, i)));
-  byId("online-arena").replaceChildren(...arenas.map(({ name }, i) => new Option(name, i)));
+  onlinePicker = makeMatchPicker(byId("online-options"), {
+    onFighter(id) {
+      if (onlineStep !== "draft" || onlineSession.fighter != null) return;
+      onlineSession.fighterPick = id;
+      updateOnlineDraft(onlineSession);
+      sendOnlineDraftPreview(onlineSession);
+    },
+    onArena(index) {
+      if (onlineStep !== "draft" || onlineSession.role !== "host" || onlineSession.fighter != null) return;
+      onlineSession.arenaPick = index;
+      updateOnlineDraft(onlineSession);
+      sendOnlineDraftPreview(onlineSession);
+    },
+  });
   byId("show-online").addEventListener("click", () => {
     resetOnlineLobby();
     onlineLobby.showModal();
