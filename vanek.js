@@ -12,7 +12,7 @@ const vanekFinisher = { flee: .92, gone: 2.05, enter: 2.9, arrive: 3.75, grab: 4
 const vanekRun = 1450;
 const vanekPoses = Object.fromEntries(["defeat", "skromnik-shy", "skromnik-rip"].map((pose) => {
   const image = new Image();
-  image.src = "assets/vanek-retro-" + pose + ".png?v=23";
+  image.src = "assets/vanek-retro-" + pose + ".png?v=24";
   return [pose, image];
 }));
 

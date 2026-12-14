@@ -125,8 +125,8 @@ const lastDirectionTap = new Map();
 const dashRequests = new Set();
 const touchPointers = new Map();
 function fighterImagePath(asset, pose = "", revision = "") {
-  const updatedArt = asset === "alexnet-retro" || asset === "vanek-retro";
-  return "assets/" + asset + (pose ? "-" + pose : "") + ".png" + (updatedArt ? "?v=23" : revision);
+  const artRevision = { "alexnet-retro": "?v=23", "vanek-retro": "?v=24" }[asset] ?? revision;
+  return "assets/" + asset + (pose ? "-" + pose : "") + ".png" + artRevision;
 }
 
 const sprites = fighters.map(({ asset }) => {
