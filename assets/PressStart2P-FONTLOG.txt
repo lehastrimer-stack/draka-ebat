@@ -29,6 +29,9 @@ at cody@zone38.net
 
 ChangeLog
 
+14 December 2026 (Squad Pixel OT)
+— Redrew Cyrillic capital short I (U+0419) with a full-height body.
+
 5 September 2016 (Cyreal) v. 3.000
 — Ported source files to .glyphs format
 — Expanded glyph set to GF Cyrillic plus

@@ -1,43 +1,48 @@
 "use strict";
 
 const menuTrack = document.getElementById("menu-track");
-const menuTitleGroup = document.getElementById("menu-title-group");
+const menuTitle = document.getElementById("menu-title");
+const menuArenaOrder = arenas.flatMap((arena, index) => arena.menuDemo === false ? [] : [index]);
 let screenView = "menu";
 let menuDemoIndex = -1;
+let menuArenaSlot = 0;
+let menuArenaTime = 0;
 let beatIndex = -1;
 let beatTime = 0;
 let mainVolume = .60;
 let lastVolume = .60;
 let pendingTheme = false;
-const menuFormations = [[0, 2, 4, 1], [3, 4, 0, 2]];
-const menuLaneOffsets = [-309, -103, 103, 309];
+const menuSpawns = [
+  { offset: -345, depth: 1 }, { offset: -154, depth: 2.6 },
+  { offset: 12, depth: 1.8 }, { offset: 188, depth: 1 }, { offset: 381, depth: 2.6 },
+];
 const menuDemoMoves = new Set(["wind", "chirp", "joke", "burp"]);
 
 function resetMenuDemo() {
-  resetRound(arenas[0]);
+  menuArenaSlot = 0;
+  resetRound(arenas[menuArenaOrder[menuArenaSlot]]);
+  menuArenaTime = 0;
   menuDemoIndex = (menuDemoIndex + 1) % fighters.length;
-  team = menuFormations.flatMap((formation, side) => formation.map((id, lane) => {
-    const actor = makeFighter(side, (id + menuDemoIndex) % fighters.length);
-    actor.x = arenaWidth / 2 + menuLaneOffsets[lane] + (side ? 153 : -153);
-    actor.demoLane = lane;
-    actor.demoSlot = lane;
-    actor.aiThink = .20 + lane * .064 + side * .14;
+  team = menuSpawns.map(({ offset, depth }, slot) => {
+    const actor = makeFighter(slot, (slot + menuDemoIndex) % fighters.length);
+    actor.x = arenaWidth / 2 + offset;
+    actor.face = offset < 0 ? 1 : -1;
+    actor.demoLane = depth;
+    actor.aiThink = .20 + slot * .09;
     return actor;
-  }));
-  camera.zoom = .58;
+  });
+  camera.zoom = .80;
   camera.x = arenaWidth / 2;
   camera.groundY = 362;
 }
 
-function replaceDemoFighter(defeated) {
-  const { index: side, demoSlot: slot } = defeated;
-  const allies = team.filter((actor) => actor.index === side && actor !== defeated).map(({ id }) => id);
-  const available = fighters.map((_, id) => id).filter((id) => !allies.includes(id) && id !== defeated.id);
-  const actor = makeFighter(side, available[0] ?? (defeated.id + 1) % fighters.length);
-  actor.demoLane = slot;
-  actor.demoSlot = slot;
-  actor.demoEntry = arenaWidth / 2 + menuLaneOffsets[slot] + (side ? 195 : -195);
-  actor.x = side ? arenaWidth + 32 : -32;
+function restartDemoFighter(defeated) {
+  const { offset, depth } = menuSpawns[defeated.index];
+  const actor = makeFighter(defeated.index, defeated.id);
+  actor.demoLane = depth;
+  actor.demoEntry = arenaWidth / 2 + offset;
+  actor.x = defeated.x < arenaWidth / 2 ? -32 : arenaWidth + 32;
+  actor.face = actor.x < actor.demoEntry ? 1 : -1;
   return actor;
 }
 
@@ -54,6 +59,7 @@ function chooseDemoOpponent(actor, enemies) {
   let best;
   let bestDistance = Infinity;
   for (const enemy of enemies) {
+    if (enemy === actor) continue;
     const distance = Math.abs(enemy.x - actor.x) + Math.abs(enemy.demoLane - actor.demoLane) * 295;
     if (distance < bestDistance) {
       best = enemy;
@@ -72,19 +78,23 @@ function tagDemoEffects(lane, action) {
 }
 
 function updateMenuDemo(dt) {
+  const previous = menuArenaTime;
+  menuArenaTime += dt;
+  if (previous < 30 && menuArenaTime >= 30) menuArenaSlot = (menuArenaSlot + 1) % menuArenaOrder.length;
+  if (menuArenaTime >= 30.65) menuArenaTime -= 30;
   const casts = [];
   team.forEach((actor, index) => {
     if (actor.life <= 0) {
       actor.y = Math.max(0, actor.y - 430 * dt);
       actor.demoDown = (actor.demoDown ?? 0) + dt;
-      if (actor.demoDown >= 1.17) team[index] = replaceDemoFighter(actor);
+      if (actor.demoDown >= 1.17) team[index] = restartDemoFighter(actor);
     } else if (actor.demoEntry != null) {
       stepMenuEntrant(actor, dt);
     }
   });
-  const living = [0, 1].map((side) => team.filter((actor) => actor.index === side && actor.life > 0 && actor.demoEntry == null));
-  for (const actor of living.flat()) {
-    const target = actor.action?.demoTarget?.life > 0 ? actor.action.demoTarget : chooseDemoOpponent(actor, living[1 - actor.index]);
+  const living = team.filter((actor) => actor.life > 0 && actor.demoEntry == null);
+  for (const actor of living) {
+    const target = actor.action?.demoTarget?.life > 0 ? actor.action.demoTarget : chooseDemoOpponent(actor, living);
     if (!target) {
       actor.walking = actor.vx = 0;
       actor.guard = false;
@@ -111,11 +121,12 @@ function updateMenuDemo(dt) {
     }
     if (action.elapsed >= action.move.duration) actor.action = null;
   }
-  for (const a of living[0]) {
-    for (const b of living[1]) {
+  living.forEach((a, index) => {
+    for (let i = index + 1; i < living.length; i++) {
+      const b = living[i];
       if (Math.abs(a.demoLane - b.demoLane) < .31) separateFighters(a, b);
     }
-  }
+  });
   for (const { actor, target, action } of casts) {
     if (actor.life > 0 && target.life > 0) tagDemoEffects(actor.demoLane, () => cast(actor, target, action));
   }
@@ -137,7 +148,7 @@ function drawMenuBattle() {
     onDemoLane(actor.x, actor.demoLane, () => {
       if (actor.demoDown) ctx.globalAlpha = 1 - progress(actor.demoDown, .49, 1.17);
       if (actor.life > 0) {
-        ctx.fillStyle = actor.index ? "#ff85b07d" : "#6cffe37d";
+        ctx.fillStyle = fighters[actor.id].color + "7d";
         ctx.fillRect(actor.x - 39, ground + 8, 78, 4);
       }
       drawFighter(actor);
@@ -158,8 +169,9 @@ function updateMenuCamera(dt) {
   const fightersX = team.filter((actor) => actor.life > 0 && actor.demoEntry == null).map(({ x }) => x);
   if (!fightersX.length) return;
   const middle = (Math.min(...fightersX) + Math.max(...fightersX)) / 2;
-  const desktopShift = window.innerWidth > 720 ? 62 : 0;
-  const desiredX = clamp(middle - desktopShift, 1060, arenaWidth - 1060);
+  const desktopShift = window.innerWidth > 720 ? 25 : 0;
+  const half = viewWidth / (2 * camera.zoom);
+  const desiredX = clamp(middle - desktopShift, half, arenaWidth - half);
   camera.x += (desiredX - camera.x) * (1 - Math.exp(-4 * dt));
 }
 
@@ -223,11 +235,11 @@ function animateMenuTitle(time) {
   const beat = menuBeats[beatIndex];
   const energy = beat && !menuTrack.paused && enabledSound && mainVolume
     ? beat[1] * Math.exp(-Math.max(0, trackTime - beat[0]) * 9.5) : 0;
-  const idle = Math.sin(time / 730);
-  menuTitleGroup.style.setProperty("--thump", reduceMotion.matches ? "1" : (1 + energy * .084 + idle * .009).toFixed(3));
-  menuTitleGroup.style.setProperty("--swing", reduceMotion.matches ? "0deg" : (idle * .65 - energy * 1.9) + "deg");
-  menuTitleGroup.style.setProperty("--glow-turn", (Math.max(beatIndex, 0) * 28 + energy * 25) % 360 + "deg");
-  menuTitleGroup.style.setProperty("--beat-light", (.95 + energy * .37).toFixed(3));
+  const idle = Math.sin(time / 510);
+  menuTitle.style.setProperty("--thump", reduceMotion.matches ? "1" : (1 + energy * .095 + idle * .015).toFixed(3));
+  menuTitle.style.setProperty("--swing", reduceMotion.matches ? "0deg" : (idle * 4.1 - energy * 4.4) + "deg");
+  menuTitle.style.setProperty("--glow-turn", (Math.max(beatIndex, 0) * 28 + energy * 25) % 360 + "deg");
+  menuTitle.style.setProperty("--beat-light", (.95 + energy * .37).toFixed(3));
 }
 
 function initMenu() {

@@ -343,7 +343,7 @@ function drawRosterCombat() {
         x + face * radius, y - 6, x + face * 10, y + 6]);
     } else {
       ctx.save();
-      ctx.font = '48px "Press Start 2P", "Segoe UI Symbol", sans-serif';
+      ctx.font = '48px "Squad Pixel OT", "Segoe UI Symbol", sans-serif';
       ctx.textAlign = "center";
       ctx.strokeStyle = "#601c5e";
       ctx.lineWidth = 7;

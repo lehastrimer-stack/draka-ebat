@@ -1,13 +1,13 @@
 @font-face {
-  font-family: "Press Start 2P";
-  src: url("assets/PressStart2P-Regular.ttf") format("truetype");
+  font-family: "Squad Pixel OT";
+  src: url("assets/SquadPixelOT-Regular.ttf") format("truetype");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
 }
 
 :root {
-  --pixel: "Press Start 2P", "Segoe UI Symbol", monospace;
+  --pixel: "Squad Pixel OT", "Segoe UI Symbol", monospace;
   --ink: #10091d;
   --panel: #1d122c;
   --line: #49305b;
@@ -70,28 +70,27 @@ body {
   margin-inline: auto;
   padding: clamp(56px, 9.2vh, 105px) 0 112px;
 }
-.menu-title-group {
+#menu-title {
   width: max-content;
   max-width: 100%;
+  margin: 0;
   transform-origin: 28% 60%;
   transform: rotate(calc(-3deg + var(--swing, 0deg))) scale(var(--thump, 1));
-}
-.menu-title-group p {
-  color: #b6ffe9;
-  font-size: clamp(9px, 1.15vw, 14px);
-  letter-spacing: .22em;
-  margin: 0 0 17px 3px;
-  text-shadow: 2px 3px #24133b;
-}
-#menu-title {
-  margin: 0;
   filter: hue-rotate(var(--glow-turn, 0deg)) brightness(var(--beat-light, 1));
   text-shadow: none;
   letter-spacing: -.075em;
   line-height: 1.11;
 }
-#menu-title span, #menu-title strong { display: block; font-weight: 400; }
-#menu-title span {
+#menu-title > * { display: block; font-weight: 400; }
+.menu-subtitle {
+  color: #b6ffe9;
+  font-size: clamp(9px, 1.15vw, 14px);
+  letter-spacing: .22em;
+  margin: 0 0 17px 3px;
+  line-height: 1.65;
+  text-shadow: 2px 3px #24133b;
+}
+.menu-title-first {
   font-size: clamp(23px, 6.35vw, 91px);
   color: #ffdcf2;
   text-shadow: 3px 4px #b93990, 6px 7px #1f113c;
@@ -214,7 +213,25 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
 .move { background: #30243c; border-color: #4a3150; }
 .move strong { font-size: 9px; line-height: 1.48; }
 .move small { font-size: 7px; line-height: 1.55; }
-.touch button { font-size: 7px; background: #302142; border-color: #77516e; }
+.touch-pad button { font-size: 8px; background: #302142; border: 1px solid #77516e; }
+.touch-pad:nth-child(2) button { background: #412136; border-color: #a45b78; }
+.touch:has(.touch-pad:nth-child(2):not([hidden])) .touch-pad::before {
+  content: attr(data-player);
+  grid-column: 1 / -1;
+  margin-bottom: -5px;
+  color: var(--muted);
+  font-size: 8px;
+}
+.touch-movement button:nth-child(-n+2) { font-size: 14px; }
+.touch-pad button.is-held { color: #281337; background: #ffc0e8; border-color: #ffdff3; }
+@media (any-pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  #game-screen:has(.touch:not([hidden])) > .intro,
+  #game-topbar:has(+ .main-menu[hidden]):has(~ #game-screen .touch:not([hidden])) { display: none; }
+  #game-screen:has(.touch:not([hidden])) { padding-top: 6px; }
+  #game-screen:has(.touch:not([hidden])) .stage { max-width: 56svh; min-width: min(100%, 410px); margin-inline: auto; }
+  #game-screen:has(.touch:not([hidden])) .ring { max-height: 49svh; }
+  .touch-pad { max-width: 720px; margin-inline: auto; width: 100%; }
+}
 .selection {
   background: #21152f;
   border-color: #9a5d83;
@@ -249,7 +266,7 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
 
 @media (min-width: 721px) {
   .main-menu { align-items: start; }
-  #menu-title span { font-size: clamp(29px, 5.55vw, 78px); }
+  .menu-title-first { font-size: clamp(29px, 5.55vw, 78px); }
   #menu-title strong { font-size: clamp(49px, 9.1vw, 124px); }
 }
 @media (max-width: 720px) {
@@ -280,9 +297,8 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
   .fighter-hud img { width: 28px; }
   .name span { padding: 2px; margin-left: 1px; }
   .pause-exit, .cta { padding: 7px; }
-  #menu-title span { font-size: clamp(18px, 6.25vw, 24px); }
+  .menu-title-first { font-size: clamp(18px, 6.25vw, 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .menu-title-group { transform: rotate(-3deg); }
-  #menu-title { filter: none; }
+  #menu-title { transform: rotate(-3deg); filter: none; }
 }

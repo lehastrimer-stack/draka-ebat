@@ -2,23 +2,23 @@
 
 const taxiFinisher = { arrive: 1.65, board: 2.12, hit: 2.79, exit: 4.54, end: 5.28 };
 const bagFinisher = { place: .90, open: 1.39, bones: 3.37, close: 4.16, fall: 6.09, land: 6.66, end: 7.24 };
-const inflationFinisher = { start: .68, switchPose: 1.16, press: 2.86, impact: 3.23, end: 5.01 };
+const burgerFinisher = { launch: .68, rain: 1.15, drop: 2.55, impact: 3.20, end: 5.44 };
 const inflatedIgor = new Image();
 inflatedIgor.src = "assets/igor-fatality-inflated.png";
 
 function rosterFinisherLayout({ x, y, before, beforeY, waitingX, approach }) {
-  const { t, hero, face, wallX } = fatality;
+  const { t, hero, face } = fatality;
   if (hero === 4) {
-    const growth = smooth(progress(t, inflationFinisher.start, inflationFinisher.impact));
-    const crushed = smooth(progress(t, inflationFinisher.press, inflationFinisher.impact + .16));
-    const wallLimit = wallX - face * mix(51, 14, crushed);
-    const width = mix(172, 1320, growth);
-    const front = mix(x + face * 86, wallX - face * 4, growth);
-    const targetX = growth > 0 ? face * Math.min(wallLimit * face, Math.max(before * face, front * face + 52)) : before;
+    const { launch, rain, drop, impact } = burgerFinisher;
+    const rise = progress(t, launch, rain + .30);
+    const fall = progress(t, drop, impact);
+    const crush = smooth(progress(t, impact - .035, impact + .13));
     return {
-      x, y, targetX, targetY: beforeY, size: 1, tilt: face * .069 * (1 - approach),
-      targetTall: mix(1, .81, crushed), targetStretch: mix(1, .095, crushed),
-      bodyX: front - face * width / 2, width, growth,
+      x, y, targetX: before, targetY: beforeY, size: 1, tilt: 0,
+      targetTall: mix(1, .055, crush), targetStretch: mix(1, 2.12, crush),
+      slamX: mix(x, before - face * 72, smooth(rise)),
+      slamY: y - 740 * (1 - (1 - rise) ** 2) * (1 - fall ** 1.82),
+      fall,
     };
   }
   if (hero === 3) {
@@ -41,11 +41,6 @@ function rosterFinisherLayout({ x, y, before, beforeY, waitingX, approach }) {
     targetY: beforeY - (1 - (1 - knocked) ** 2) * 164,
     size: knocked < 1 ? 1 : 0, tilt: -.14 * (1 - approach) + face * knocked * Math.PI * 2.3,
   };
-}
-
-function inflationFocus({ x, y, targetX, growth }) {
-  const center = mix((x + targetX) / 2, fatality.wallX - fatality.face * 517, growth);
-  return [{ x: center - 244, y: ground - y }, { x: center + 244, y: 0 }];
 }
 
 function taxiFocus({ x, y, taxiX, targetX, targetY, crashX }) {
@@ -99,12 +94,16 @@ function cueRosterFatality(crossed, { x, targetX }) {
       shake = 4;
     }
   } else {
-    if (crossed(inflationFinisher.start)) tone(57, 178, 1.09, "triangle", .17);
-    if (crossed(inflationFinisher.switchPose)) tone(88, 55, 1.29, "sawtooth", .087);
-    if (crossed(inflationFinisher.press)) tone(220, 92, .37, "square", .047);
-    if (crossed(inflationFinisher.impact)) {
-      burst(fatality.wallX - fatality.face * 27, ground - 169, "#ede5db", 53, 407);
-      shake = 19;
+    if (crossed(burgerFinisher.launch)) tone(55, 620, .50, "triangle", .13);
+    if (crossed(burgerFinisher.rain)) {
+      for (let i = 0; i < 7; i++) tone(480 - i * 41, 183, .15, "square", .024, i * .15);
+    }
+    if (crossed(burgerFinisher.drop)) tone(460, 92, .58, "sawtooth", .082);
+    if (crossed(burgerFinisher.impact)) {
+      burst(targetX, ground - 8, "#a0948c", 47, 510);
+      burst(targetX, ground - 12, "#544647", 34, 680);
+      burst(targetX, ground - 6, "#e1c19b", 29, 390);
+      shake = 26;
       tone(121, 31, .40, "triangle", .24);
       tone(296, 71, .31, "square", .063, .05);
     }
@@ -155,7 +154,7 @@ function drawTaxi(x, face, moving) {
   ctx.save();
   ctx.scale(face, 1);
   ctx.fillStyle = "#28232b";
-  ctx.font = '12px "Press Start 2P", monospace';
+  ctx.font = '12px "Squad Pixel OT", monospace';
   ctx.textAlign = "center";
   ctx.fillText("ТАКСИ", face, -126);
   ctx.restore();
@@ -190,71 +189,44 @@ function drawTrashWave() {
   if (fatality?.hero !== 3) return;
   const { t, face, readyX } = fatality;
   const { open, close } = bagFinisher;
-  if (t <= open + .11 || t >= close + .93) return;
-  const surge = smooth(progress(t, open + .11, open + 1.06));
-  const retreat = smooth(progress(t, close, close + .93));
-  const projected = viewWidth / 2 + (readyX + face * 10 - camera.x) * camera.zoom;
-  const origin = face > 0 ? projected : viewWidth - projected;
-  const originY = camera.groundY - 99 * camera.zoom;
-  const left = mix(origin - 24, -285, surge) + (viewWidth + 465) * retreat;
-  const right = mix(origin + 38, viewWidth + 345, surge) + retreat * 240;
-  const top = mix(originY - 39, -viewHeight * .74, surge) + retreat * viewHeight * .89;
-  const bottom = mix(originY + 42, viewHeight + 124, surge) + retreat * 90;
-  const width = Math.max(12, right - left);
-  const height = bottom - top;
+  if (t <= open + .07 || t >= close + .76) return;
+  const surge = smooth(progress(t, open + .07, open + .93));
+  const retreat = smooth(progress(t, close, close + .76));
+  const bagScreenX = viewWidth / 2 + (readyX + face * 10 - camera.x) * camera.zoom;
+  const x = face > 0 ? bagScreenX : viewWidth - bagScreenX;
+  const y = camera.groundY - 99 * camera.zoom;
+  const length = Math.max(12, (viewWidth - x + 110) * surge);
+  const height = length * (1 - retreat);
   ctx.save();
   if (face < 0) {
     ctx.translate(viewWidth, 0);
     ctx.scale(-1, 1);
   }
-  const roll = Math.sin(t * 11) * 24 * surge;
-  polygon("#392f31", [
-    left, top + height * .21, left + width * .13, top + height * .13,
-    left + width * .25, top + height * .18, left + width * .40, top + height * .06,
-    left + width * .54, top + height * .11, left + width * .67, top + roll,
-    left + width * .82, top + height * .08, right - width * .05, top + height * .23,
-    right, top + height * .39, right - width * .015, top + height * .69, right - width * .07, bottom,
-    left + width * .17, bottom + 21 * surge, left, bottom - 7,
-  ]);
+  ctx.globalAlpha = 1 - retreat;
+  polygon("#392f31", [x, y, x + length, y - height * .88, x + length, y + height * .48]);
   ctx.clip();
-  for (let i = 0; i < 9; i++) {
-    const level = top + height * (i / 9);
-    const crest = height * (.08 + i % 4 * .025);
+  for (let i = 0; i < 8; i++) {
+    const slope = i * .16 - .79;
+    const crest = Math.sin(t * 9 + i * 4) * .075;
     polygon(["#58443b", "#674e3d", "#463640", "#53423e"][i % 4], [
-      left, level + crest, left + width * .21, level + crest * 1.24, left + width * .48, level - crest * .51,
-      left + width * .76, level - crest, right, level + crest * .62,
-      right, level + crest * 1.78, left + width * .78, level + crest * .05,
-      left + width * .52, level + crest * .61, left + width * .30, level + crest * 1.69, left, level + crest * 1.38,
+      x, y, x + length * .53, y + height * (slope * .53 + crest),
+      x + length, y + height * slope, x + length, y + height * (slope + .12),
+      x + length * .46, y + height * (slope * .46 + .09),
     ]);
   }
-  for (let i = 0; i < 96; i++) {
-    const seed = i * .743;
-    const x = left + width * ((seed + t * 1.22) % 1);
-    const y = top + height * ((i * .414213562) % 1) + Math.cos(i * 5 + t * 8) * 26;
-    ctx.fillStyle = ["#9b795a", "#7d6757", "#564443", "#af9277"][i % 4];
-    ctx.fillRect(x, y, (9 + i % 7 * 4) * surge, 2 + i % 3);
-    if (i % 3 === 0) ctx.fillRect(x + 24 * surge, y + 6, 6 * surge, 4);
-  }
-  for (let i = 0; i < 234; i++) {
-    const layer = (i % 9) / 8;
-    const seed = i * .618033988;
-    const drift = (seed + t * (.63 + layer * .37)) % 1;
-    const x = left + width * drift;
-    const y = top + height * ((i * .414213562) % 1) + Math.sin(i * 8.3 + t * 9) * (12 + layer * 24);
-    const size = (.23 + .60 * surge) * (.77 + layer * 1.15);
-    const extent = 40 * size;
-    if (x + extent < 0 || x - extent > viewWidth || y + extent < 0 || y - extent > viewHeight) continue;
-    if (i % 5 >= 2) {
-      const item = lootItems[(i * 3 + Math.floor(i / 7)) % lootItems.length];
-      drawLoot(item, x, y, i * .94 + t * (i % 2 ? 10 : -11), size);
+  for (let i = 0; i < 188; i++) {
+    const drift = (i * .618033988 + t * (.66 + i % 7 * .085)) % 1;
+    const cross = (i * .414213562) % 1;
+    const px = x + length * drift;
+    const py = y + height * drift * (cross * 1.36 - .88);
+    const scale = (.24 + drift * .82) * (.8 + i % 5 * .16);
+    if (px > viewWidth + 36 || py < -36 || py > viewHeight + 36) continue;
+    if (i % 4) {
+      drawLoot(lootItems[(i * 3 + Math.floor(i / 7)) % lootItems.length], px, py, i + t * (i % 2 ? 9 : -10), scale);
     } else {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(i + t * .9);
-      ctx.scale(size, size);
-      polygon(i % 2 ? "#b18463" : "#776d64", [-23, 8, -20, -14, -4, -11, 11, -23, 28, -10, 23, 7, 9, 20, -9, 17]);
-      polygon(i % 2 ? "#d1a37a" : "#aaa092", [-18, 3, -15, -9, -4, -6, 11, -18, 22, -9, 10, -5, -2, 8]);
-      ctx.restore();
+      ctx.fillStyle = ["#b18463", "#776d64", "#aa9092"][Math.floor(i / 4) % 3];
+      ctx.fillRect(px, py, 18 * scale, 7 * scale);
+      ctx.fillRect(px + 5 * scale, py - 4 * scale, 6 * scale, 4 * scale);
     }
   }
   ctx.restore();
@@ -323,24 +295,82 @@ function drawSkeleton(x, height, appearance, fall) {
   ctx.restore();
 }
 
-function drawInflatedIgor({ bodyX, y, width, growth }) {
-  const { t, face } = fatality;
-  const { start, switchPose } = inflationFinisher;
-  const change = smooth(progress(t, start + .07, switchPose));
-  const height = mix(fighters[4].height, 414, growth);
-  const floor = y + growth * 30;
-  finisherShadow(bodyX, width * .39);
-  const giant = inflatedIgor.complete && inflatedIgor.naturalWidth ? inflatedIgor : attackSprites[4].burger;
-  const draw = (image, alpha) => {
-    if (!image.complete || !image.naturalWidth || alpha <= 0) return;
-    const stretch = width * image.naturalHeight / (height * image.naturalWidth);
-    paintFinisherSprite(image, image, { x: bodyX, y: floor, face, height, stretch, alpha });
-  };
-  draw(sprites[4], 1 - change);
-  draw(giant, change);
+function drawBurgerRain(targetX) {
+  const { t } = fatality;
+  const season = t - burgerFinisher.rain;
+  if (season < 0 || season > 2.64) return;
+  for (let i = 0; i < 37; i++) {
+    const age = season - i * .043;
+    const flyTime = .75 + i % 6 * .041;
+    if (age < 0 || age > flyTime + .17) continue;
+    const lane = (i * .618034) % 1 - .5;
+    const x = targetX + lane * 1180 + age * (i % 2 ? 47 : -47);
+    const y = mix(-540, ground - 23, Math.min(1, age / flyTime) ** 1.5);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((i % 2 ? 1 : -1) * (i * .87 + age * 4.1));
+    ctx.scale(.68 + i % 5 * .14, .68 + i % 5 * .14);
+    ctx.globalAlpha = 1 - progress(age, flyTime, flyTime + .17);
+    polygon("#382521", [-32, 9, -35, -8, -27, -20, -14, -27, 14, -27, 27, -20, 35, -8, 32, 9, 25, 20, -25, 20]);
+    polygon("#df8f38", [-29, -7, -23, -18, -12, -23, 12, -23, 23, -18, 29, -7]);
+    polygon("#f3ba5c", [-22, -13, -12, -21, 12, -21, 22, -16, 11, -16, 6, -12, -11, -12]);
+    polygon("#90ba58", [-30, -5, 30, -5, 30, 0, 17, 4, 8, 1, -6, 4, -15, 0, -30, 3]);
+    ctx.fillStyle = "#973c42"; ctx.fillRect(-28, 4, 56, 6);
+    polygon("#ffcc52", [-20, 3, 5, 3, -2, 11]);
+    polygon("#df8f38", [-28, 11, 28, 11, 22, 16, -22, 16]);
+    ctx.fillStyle = "#ffe4a3";
+    for (const [seedX, seedY] of [[-13, -17], [-3, -21], [10, -16], [19, -12]]) ctx.fillRect(seedX, seedY, 4, 2);
+    ctx.restore();
+  }
 }
 
-function drawRosterFatality({ x, y, targetX, taxiX }) {
+function drawSlamCracks(x) {
+  const { t } = fatality;
+  if (t < burgerFinisher.impact) return;
+  const spread = .16 + .84 * smooth(progress(t, burgerFinisher.impact, burgerFinisher.impact + .32));
+  const reach = 660 * spread;
+  ctx.save();
+  ctx.translate(x, ground);
+  polygon("#33262a", [-92, 0, -45, -12, -12, -5, 43, -14, 86, 2, 64, 18, 12, 27, -39, 20]);
+  for (let i = 0; i < 17; i++) {
+    const slope = (i * .618034) % 1;
+    const dx = (i % 2 ? -1 : 1) * reach * (.32 + slope * .68);
+    const dy = (13 + (i * 37) % 114) * spread;
+    const k = 1 + i % 6;
+    polygon("#302631", [
+      0, 4, dx * .22, dy * .41, dx * .40, dy * .33, dx * .64, dy * .72, dx, dy,
+      dx * .63, dy * .77 + k, dx * .38, dy * .40 + k, dx * .22, dy * .48 + k,
+    ]);
+    polygon("#d1a88899", [dx * .23, dy * .48 + k, dx * .37, dy * .40 + k,
+      dx * .64, dy * .77 + k, dx * .63, dy * .80 + k, dx * .37, dy * .48 + k]);
+    polygon("#47353b", [dx * .60, dy * .70, dx * .71, dy * .42, dx * .81, dy * .32,
+      dx * .73, dy * .48, dx * .64, dy * .76]);
+  }
+  ctx.restore();
+}
+
+function drawBurgerSlam({ slamX, slamY, fall, targetX }) {
+  const { t, face } = fatality;
+  const giant = inflatedIgor.complete && inflatedIgor.naturalWidth ? inflatedIgor : attackSprites[4].burger;
+  const body = t < burgerFinisher.rain ? sprites[4] : giant;
+  const airborne = Math.max(0, ground - slamY);
+  finisherShadow(slamX, mix(95, 155, fall), .55 - Math.min(.38, airborne / 1300));
+  const impact = progress(t, burgerFinisher.impact, burgerFinisher.impact + .31);
+  const landing = t >= burgerFinisher.impact ? Math.sin(Math.PI * impact) : 0;
+  paintFinisherSprite(body, sprites[4], {
+    x: slamX, y: slamY - landing * 22, face, height: body === giant ? 344 : fighters[4].height,
+    tall: 1 - landing * .17, stretch: 1 + landing * .14,
+  });
+  if (t >= burgerFinisher.impact && impact < 1) {
+    ctx.save();
+    ctx.globalAlpha = 1 - impact;
+    glint(targetX, ground, 140 * (1 - impact * .28), "#fff0ca");
+    ctx.restore();
+  }
+}
+
+function drawRosterFatality(layout) {
+  const { x, y, targetX, taxiX } = layout;
   const { hero, t, face, loser } = fatality;
   if (hero === 2) {
     const boarding = progress(t, taxiFinisher.arrive - .06, taxiFinisher.board);
@@ -361,7 +391,7 @@ function drawRosterFatality({ x, y, targetX, taxiX }) {
       const impactX = finisherLayout().crashX + face * 212;
       glint(impactX - face * 33, ground - 146, 104 * (1 - p), "#ffdc7f");
       ctx.fillStyle = "#ffeda9";
-      ctx.font = '27px "Press Start 2P", monospace';
+      ctx.font = '27px "Squad Pixel OT", monospace';
       ctx.textAlign = "center";
       ctx.fillText("−30", impactX, ground - 171 - p * 123);
       ctx.restore();
@@ -369,13 +399,7 @@ function drawRosterFatality({ x, y, targetX, taxiX }) {
     return;
   }
   if (hero === 4) {
-    const flash = progress(t, inflationFinisher.impact, inflationFinisher.impact + .27);
-    if (t >= inflationFinisher.impact && flash < 1) {
-      ctx.save();
-      ctx.globalAlpha = 1 - flash;
-      glint(fatality.wallX - face * 30, ground - 167, 107 * (1 - flash * .28), "#fff0ca");
-      ctx.restore();
-    }
+    drawBurgerSlam(layout);
     return;
   }
   const dropped = t >= bagFinisher.place;

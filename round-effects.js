@@ -252,7 +252,7 @@ function drawSlotMachine() {
   ctx.lineWidth = 6;
   ctx.strokeRect(416, 143, 368, 216);
   ctx.textAlign = "center";
-  ctx.font = '19px "Press Start 2P", monospace';
+  ctx.font = '19px "Squad Pixel OT", monospace';
   ctx.fillStyle = "#ffda80";
   ctx.fillText("СЛОТ ГОШАНА", 600, 187);
   const signs = ["♥", "7", "★", "×"];
@@ -260,11 +260,11 @@ function drawSlotMachine() {
     ctx.fillStyle = "#4c3952";
     ctx.fillRect(455 + i * 101, 207, 87, 76);
     ctx.fillStyle = settled && heal ? "#a4ef80" : "#ffd3a0";
-    ctx.font = '33px "Press Start 2P", "Segoe UI Symbol", sans-serif';
+    ctx.font = '33px "Squad Pixel OT", "Segoe UI Symbol", sans-serif';
     ctx.fillText(settled ? (heal ? "♥" : "×") : signs[(Math.floor(t * 14) + i * 3) % 4], 499 + i * 101, 264);
   }
   ctx.fillStyle = settled && !heal ? "#ff777a" : "#dddec6";
-  ctx.font = '16px "Press Start 2P", monospace';
+  ctx.font = '16px "Squad Pixel OT", monospace';
   ctx.fillText(settled ? (heal ? "+24 HP" : "ПРОИГРЫШ") : "КРУТИТСЯ…", 600, 328);
   ctx.restore();
 }
@@ -341,7 +341,7 @@ function drawRoundEffects() {
   const y = ground - defeatHeights[2] - 13;
   ctx.save();
   ctx.fillStyle = "#bcd2ef";
-  ctx.font = '19px "Press Start 2P", monospace';
+  ctx.font = '19px "Squad Pixel OT", monospace';
   for (let i = 0; i < 3; i++) {
     const drift = (clock * .44 + i / 3) % 1;
     ctx.globalAlpha = 1 - drift;

@@ -82,6 +82,10 @@ const keysets = [
 const touchLabels = ["←", "→", "Прыжок", "Блок", "Рука", "Приём 1", "Приём 2", "Приём 3", "Нога"];
 const input = new Set();
 const pressed = new Set();
+const movementKeys = new Set(keysets.flatMap(({ codes }) => codes.slice(0, 2)));
+const lastDirectionTap = new Map();
+const dashRequests = new Set();
+const touchPointers = new Map();
 const sprites = fighters.map(({ asset }) => {
   const image = new Image();
   image.src = "assets/" + asset + ".png";
@@ -164,13 +168,12 @@ function makeFighter(index, id = lineup[index]) {
 }
 
 function resetRound(arena = arenas[selectedArena]) {
-  const zoom = arena.battleZoom ?? 1;
-  arenaWidth = baseArenaWidth / zoom;
+  arenaWidth = baseArenaWidth * (arena.backdropScale ?? 1);
   team = [makeFighter(0), makeFighter(1)];
   resetRosterMoves();
   resetRoundEffects();
   fatality = null;
-  Object.assign(camera, { x: arenaWidth / 2, zoom, groundY: ground });
+  Object.assign(camera, { x: arenaWidth / 2, zoom: 1, groundY: ground });
   time = 60;
   callTime = 0;
   effects = [];
@@ -226,10 +229,7 @@ function togglePause() {
 }
 
 function finishRound() {
-  if (state === "demo") {
-    resetMenuDemo();
-    return;
-  }
+  if (state === "demo") return;
   const [a, b] = team;
   const winner = Math.abs(a.life - b.life) < .001 ? -1 : Number(b.life > a.life);
   if (winner >= 0) wins[winner]++;
@@ -284,7 +284,8 @@ function syncControls() {
   ui["skip-fatality"].hidden = state !== "fatality";
   ui.pause.disabled = !playing;
   ui.pause.setAttribute("aria-pressed", String(state === "paused"));
-  ui.touch.hidden = !touchDevice.matches || mode !== "cpu" || Boolean(fatality);
+  ui.touch.hidden = !touchDevice.matches || state !== "fight";
+  ui.touch.lastElementChild.hidden = mode === "cpu";
   for (const button of document.querySelectorAll("[data-mode]")) {
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   }
@@ -480,6 +481,7 @@ function humanInput(index) {
   const [left, right, jump, block, ...attacks] = bindings(index).codes;
   return {
     walk: Number(input.has(right)) - Number(input.has(left)),
+    dash: Number(dashRequests.has(right)) - Number(dashRequests.has(left)),
     jump: pressed.has(jump),
     block: input.has(block),
     attack: attacks.slice(0, 4).findIndex((key) => pressed.has(key)),
@@ -530,6 +532,11 @@ function updateFighter(actor, target, control, dt) {
   const free = !actor.action && !actor.hurt && !actor.stun && actor.life > 0;
   actor.guard = !actor.y && ((free && control.block) || actor.blockstun > 0);
   actor.walking = free && !actor.guard ? control.walk : 0;
+  if (free && !actor.guard && !actor.y && !actor.vy && control.dash) {
+    actor.vx = control.dash * 910;
+    burst(actor.x - 25 * control.dash, ground - 5, "#cec1ad", 10, 106);
+    tone(214, 87, .13, "triangle", .05);
+  }
   if (free && !actor.guard && control.jump && actor.y === 0) {
     actor.vy = 515;
     tone(112, 200, .12, "sine", .055);
@@ -704,7 +711,7 @@ function drawEffect({ kind, x, y, face, reach, color, duration, life, tether }) 
     case "joke": {
       const tags = ["?!", "#%!", "ХА"];
       ctx.scale(face, 1);
-      ctx.font = '17px "Press Start 2P", monospace';
+      ctx.font = '17px "Squad Pixel OT", monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       tags.forEach((tag, index) => {
@@ -870,7 +877,7 @@ function drawFighter(actor) {
     ctx.drawImage(image, -width * offset, -height, width, height);
     ctx.filter = "none";
   }
-  if (actor.guard && actor.id !== 2) {
+  if (actor.guard && actor.id !== 0 && actor.id !== 2) {
     polygon("#acffffb0", [51, -247, 89, -211, 110, -161, 110, -113, 90, -66, 54, -44, 80, -77, 95, -124,
       95, -158, 80, -199]);
   }
@@ -939,10 +946,8 @@ function updateCamera(dt) {
   const right = Math.max(a.x, b.x);
   const span = right - left;
   const minZoom = viewWidth / arenaWidth;
-  const arenaZoom = baseArenaWidth / arenaWidth;
-  const fit = clamp(viewWidth / (span + 224), minZoom, arenaZoom);
-  const taxiZoom = fatality?.hero === 2 ? 1 - .18 * Math.sin(progress(fatality.t, taxiFinisher.hit - .13, taxiFinisher.hit + .68) * Math.PI) : 1;
-  const maxZoom = arenaZoom * taxiZoom;
+  const fit = clamp(viewWidth / (span + 224), minZoom, 1);
+  const maxZoom = fatality?.hero === 2 ? 1 - .18 * Math.sin(progress(fatality.t, taxiFinisher.hit - .13, taxiFinisher.hit + .68) * Math.PI) : 1;
   const desiredZoom = clamp(viewWidth / (span + 520), minZoom, maxZoom);
   const zoomSpeed = desiredZoom < camera.zoom ? 9 : 3.8;
   camera.zoom = Math.min(fit, camera.zoom + (desiredZoom - camera.zoom) * (1 - Math.exp(-zoomSpeed * dt)));
@@ -953,12 +958,11 @@ function updateCamera(dt) {
   const desiredX = (left + right) / 2;
   camera.x = clamp(camera.x + (desiredX - camera.x) * (1 - Math.exp(-8 * dt)), minX, Math.max(minX, maxX));
   const jump = Math.max(a.y, b.y);
-  const desiredGround = ground - (1 - camera.zoom / arenaZoom) * 37 + jump * camera.zoom * .31;
+  const desiredGround = ground - (1 - camera.zoom) * 37 + jump * camera.zoom * .31;
   camera.groundY += (desiredGround - camera.groundY) * (1 - Math.exp(-6 * dt));
 }
 
 function drawScene() {
-  ui.stage.classList.toggle("inflation-peak", state === "fatality" && fatality?.hero === 4 && fatality.t >= inflationFinisher.press - .35);
   ctx.setTransform(canvas.width / viewWidth, 0, 0, canvas.height / viewHeight, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = "#111e25";
@@ -969,7 +973,7 @@ function drawScene() {
   ctx.translate(viewWidth / 2, camera.groundY);
   ctx.scale(camera.zoom, camera.zoom);
   ctx.translate(-camera.x, -ground);
-  drawArena(state === "demo" ? 0 : selectedArena);
+  drawArena(state === "demo" ? menuArenaOrder[menuArenaSlot] : selectedArena);
   ctx.translate(shakeX, shakeY);
   if (state === "demo") drawMenuBattle();
   else if (fatality) drawFatality();
@@ -987,6 +991,14 @@ function drawScene() {
   });
   ctx.restore();
   drawTrashWave();
+  if (state === "demo") {
+    const fade = menuArenaTime <= 30
+      ? progress(menuArenaTime, 29.35, 30) : 1 - progress(menuArenaTime, 30, 30.65);
+    if (fade > 0) {
+      ctx.fillStyle = `rgb(9 5 17 / ${smooth(fade)})`;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+    }
+  }
   drawSlotMachine();
   updateSpeech();
 }
@@ -994,11 +1006,23 @@ function drawScene() {
 function clearKeys() {
   input.clear();
   pressed.clear();
+  lastDirectionTap.clear();
+  dashRequests.clear();
+  touchPointers.clear();
+  ui.touch.querySelectorAll(".is-held").forEach((button) => button.classList.remove("is-held"));
 }
 
 function press(code) {
-  if (!input.has(code)) pressed.add(code);
+  if (input.has(code)) return;
+  pressed.add(code);
   input.add(code);
+  if (movementKeys.has(code)) {
+    const now = performance.now();
+    if (now - (lastDirectionTap.get(code) ?? -Infinity) <= 265) {
+      dashRequests.add(code);
+      lastDirectionTap.delete(code);
+    } else lastDirectionTap.set(code, now);
+  }
 }
 
 const gameKeys = new Set(keysets.flatMap(({ codes }) => codes));
@@ -1045,21 +1069,41 @@ ui.pause.addEventListener("click", () => {
   togglePause();
   ui.pause.blur();
 });
-touchLabels.forEach((label, index) => {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = label;
-  const code = keysets[0].codes[index];
-  button.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
-    if (state !== "fight") return;
-    button.setPointerCapture(event.pointerId);
-    press(code);
+keysets.forEach(({ codes }, side) => {
+  const pad = document.createElement("div");
+  pad.className = "touch-pad";
+  pad.setAttribute("role", "group");
+  pad.dataset.player = "Игрок " + (side + 1);
+  pad.setAttribute("aria-label", pad.dataset.player);
+  const movement = document.createElement("div");
+  const attacks = document.createElement("div");
+  movement.className = "touch-movement";
+  attacks.className = "touch-attacks";
+  touchLabels.forEach((label, index) => {
+    const button = document.createElement("button");
+    const code = codes[index];
+    button.type = "button";
+    button.textContent = label;
+    if (index < 2) button.setAttribute("aria-label", index === 0 ? "Влево" : "Вправо");
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      if (state !== "fight" || event.button !== 0) return;
+      button.setPointerCapture(event.pointerId);
+      touchPointers.set(event.pointerId, code);
+      button.classList.add("is-held");
+      press(code);
+    });
+    for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      button.addEventListener(event, ({ pointerId }) => {
+        if (!touchPointers.delete(pointerId) || [...touchPointers.values()].includes(code)) return;
+        input.delete(code);
+        button.classList.remove("is-held");
+      });
+    }
+    (index < 4 ? movement : attacks).append(button);
   });
-  for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
-    button.addEventListener(event, () => input.delete(code));
-  }
-  ui.touch.append(button);
+  pad.append(movement, attacks);
+  ui.touch.append(pad);
 });
 touchDevice.addEventListener("change", syncControls);
 
@@ -1079,6 +1123,7 @@ function frame(timestamp) {
   }
   updateCamera(dt);
   pressed.clear();
+  dashRequests.clear();
   animateEffects(dt);
   drawScene();
   animateMenuTitle(timestamp);

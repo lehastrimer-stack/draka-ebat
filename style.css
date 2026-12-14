@@ -92,10 +92,6 @@ canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; 
 .stage.fatality .ring::after {
   background: linear-gradient(#06090def, transparent 26%, transparent 76%, #06090def), repeating-linear-gradient(transparent 0 3px, #03070926 3px 4px);
 }
-.stage.inflation-peak .ring::after {
-  background: linear-gradient(#06090d4d, transparent 24%, transparent 76%, #06090def), repeating-linear-gradient(transparent 0 3px, #03070926 3px 4px);
-}
-.stage.inflation-peak .hud { opacity: .20; }
 .stage.fatality .fight-call {
   top: 30%;
   color: #ff6d48;
@@ -134,11 +130,15 @@ kbd { display: inline-flex; min-width: 21px; justify-content: center; padding: 2
 .move.cooling { opacity: .65; }
 .move kbd { color: var(--move-color); }
 .kick-tip { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
-.touch { margin-top: 9px; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
-.touch button { touch-action: none; background: #262d2a; border: 1px solid #515e57; border-radius: 4px; min-height: 38px; padding: 3px; font-size: 11px; }
-.touch button:active { background: #48533a; }
+.touch { margin-top: 10px; display: grid; gap: 8px; }
+.touch-pad { display: grid; grid-template-columns: 2fr 3fr; gap: clamp(8px, 3vw, 32px); }
+.touch-movement, .touch-attacks { display: grid; gap: 4px; }
+.touch-movement { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.touch-attacks { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.touch-attacks button { grid-column: span 2; }
+.touch-attacks button:nth-child(1), .touch-attacks button:nth-child(5) { grid-column: span 3; grid-row: 1; }
+.touch button { touch-action: none; user-select: none; -webkit-user-select: none; min-height: 44px; padding: 3px; border-radius: 4px; line-height: 1.4; }
 @media (max-width: 720px) {
-  .touch { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .wrap { width: calc(100% - 24px); }
   .top-inner { height: 49px; }
   .intro { flex-wrap: wrap; margin: 18px 0 12px; }

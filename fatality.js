@@ -1,11 +1,16 @@
 "use strict";
 
+const windSprites = ["charge", "blow"].map((pose) => {
+  const image = new Image();
+  image.src = "assets/bashik-fatality-" + pose + ".png";
+  return image;
+});
 const gulpSprites = ["goshan-fatality-gulp", "goshan-fatality-balloon"].map((name) => {
   const image = new Image();
   image.src = "assets/" + name + ".png";
   return image;
 });
-const windFinisher = { morph: .56, assembled: 1.31, launch: 1.87, slam: 2.79, stop: 3.44, end: 5.02 };
+const windFinisher = { charge: .14, blow: .46, morph: .70, assembled: 1.31, launch: 1.87, slam: 2.79, stop: 3.44, end: 5.02 };
 const gulpFinisher = { bite: .83, swallow: 1.57, blast: 3.36, spit: 3.49, end: 5.38 };
 const mix = (from, to, p) => from + (to - from) * p;
 const progress = (t, from, to) => clamp((t - from) / (to - from), 0, 1);
@@ -19,16 +24,14 @@ function startFatality(winner) {
   let face = victim.x >= attacker.x ? 1 : -1;
   const distanceToWall = face > 0 ? arenaWidth - wall - attacker.x : attacker.x - wall;
   if (distanceToWall < (hero === 0 ? 340 : hero === 2 ? 675 : 255)) face *= -1;
-  if (hero === 4) face = attacker.x < arenaWidth / 2 ? -1 : 1;
   const wallX = face > 0 ? arenaWidth - 68 : 68;
   const readyX = hero === 0
     ? wallX - face * Math.max((wallX - attacker.x) * face, 425)
-    : hero === 4 ? wallX - face * clamp((wallX - attacker.x) * face, 465, 870)
     : clamp(attacker.x, wall + 113, arenaWidth - wall - 113);
   fatality = {
     winner, hero, loser: victim.id, face, wallX, readyX, t: 0,
     attackerX: attacker.x, attackerY: attacker.y, victimX: victim.x, victimY: victim.y,
-    duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, inflationFinisher.end][hero],
+    duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, burgerFinisher.end][hero],
   };
   state = "fatality";
   effects = [];
@@ -86,14 +89,13 @@ function fatalityFocus() {
   const { x, y, targetX, targetY } = layout;
   const { face, hero, t, wallX } = fatality;
   if (hero === 2) return taxiFocus(layout);
-  if (hero === 4) return inflationFocus(layout);
   let focusX = targetX;
   if (hero === 0 && t >= windFinisher.slam) focusX = wallX;
   if (hero === 1 && t >= gulpFinisher.swallow) {
     focusX = x + face * mix(88, 257, progress(t, gulpFinisher.spit, gulpFinisher.spit + .98));
   }
   return [
-    { x: clamp(x, wall, arenaWidth - wall), y: ground - y },
+    { x: clamp(x, wall, arenaWidth - wall), y: hero === 4 ? 0 : ground - y },
     { x: clamp(focusX, wall, arenaWidth - wall), y: hero === 0 ? (ground - targetY) * .43 : 0 },
   ];
 }
@@ -289,12 +291,14 @@ function drawFloorFan(x, y, face, t, reveal) {
 
 function drawFanTransformation({ x, y }) {
   const { t, face } = fatality;
-  const { morph, assembled } = windFinisher;
+  const { charge, blow, morph, assembled } = windFinisher;
   const change = smooth(progress(t, morph, assembled));
   finisherShadow(x, mix(90, 72, change));
   if (change < 1) {
-    paintFinisherSprite(sprites[0], sprites[0], {
+    const pose = t >= blow ? windSprites[1] : t >= charge ? windSprites[0] : sprites[0];
+    paintFinisherSprite(pose, sprites[0], {
       x, y, face, height: 296, alpha: 1 - change,
+      anchor: t >= blow ? .58 : .5,
       stretch: mix(1, .14, change), tall: 1 + .07 * change, tilt: -.04 * change,
     });
   }
@@ -442,8 +446,11 @@ function drawFatality() {
   const { t, face, hero, loser, wallX } = fatality;
   const layout = finisherLayout();
   const { x, y, targetX, targetY, size, tilt, targetAlpha, targetTall, targetStretch } = layout;
-  if (hero === 0 || hero === 4) drawWall(wallX, face);
-  if (hero === 4) drawInflatedIgor(layout);
+  if (hero === 0) drawWall(wallX, face);
+  if (hero === 4) {
+    drawBurgerRain(targetX);
+    drawSlamCracks(targetX);
+  }
   if (size > 0) {
     finisherShadow(targetX, 89 * size, .53 * size);
     paintFinisherSprite(sprites[loser], sprites[loser], {
