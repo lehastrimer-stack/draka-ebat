@@ -124,9 +124,14 @@ const movementKeys = new Set(keysets.flatMap(({ codes }) => codes.slice(0, 2)));
 const lastDirectionTap = new Map();
 const dashRequests = new Set();
 const touchPointers = new Map();
+function fighterImagePath(asset, pose = "", revision = "") {
+  const updatedArt = asset === "alexnet-retro" || asset === "vanek-retro";
+  return "assets/" + asset + (pose ? "-" + pose : "") + ".png" + (updatedArt ? "?v=23" : revision);
+}
+
 const sprites = fighters.map(({ asset }) => {
   const image = new Image();
-  image.src = "assets/" + asset + ".png";
+  image.src = fighterImagePath(asset);
   return image;
 });
 const attackSprites = fighters.map(({ asset, moves }, id) => Object.fromEntries(
@@ -134,14 +139,14 @@ const attackSprites = fighters.map(({ asset, moves }, id) => Object.fromEntries(
     ...(id === 5 ? [{ kind: "cane-windup" }] : [])].map(({ kind }) => {
     const image = new Image();
     const revision = { punch: id === 5 ? "?v=7" : "?v=8", "punch-alt": "?v=8", "beat-salad": "?v=13" }[kind] ?? "";
-    image.src = "assets/" + asset + "-" + kind + ".png" + revision;
+    image.src = fighterImagePath(asset, kind, revision);
     return [kind, image];
   }),
 ));
 const locomotion = fighters.map(({ asset }) => Object.fromEntries(
   ["walk-1", "walk-2", "walk-3", "block"].map((pose) => {
     const image = new Image();
-    image.src = "assets/" + asset + "-" + pose + ".png";
+    image.src = fighterImagePath(asset, pose);
     return [pose, image];
   }),
 ));
@@ -400,7 +405,7 @@ function syncControls() {
     const fighter = fighters[team[index].id];
     meter.name.textContent = fighter.name.toUpperCase();
     meter.shell.style.setProperty("--fighter", fighter.color);
-    meter.shell.querySelector("img").src = "assets/" + fighter.asset + "-portrait.png";
+    meter.shell.querySelector("img").src = fighterImagePath(fighter.asset, "portrait");
     meter.hp.setAttribute("aria-label", "Здоровье · " + fighter.name);
     meter.role.textContent = isBot(index) ? "БОТ" : index ? "P2" : "P1";
   });

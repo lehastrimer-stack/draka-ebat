@@ -479,7 +479,7 @@ function syncSquadHud() {
     const names = members.map(({ id }) => fighters[id].name.toUpperCase()).join(" + ");
     meter.name.textContent = names;
     meter.shell.style.setProperty("--fighter", lead.color);
-    meter.shell.querySelector("img").src = "assets/" + lead.asset + "-portrait.png";
+    meter.shell.querySelector("img").src = fighterImagePath(lead.asset, "portrait");
     meter.hp.setAttribute("aria-label", "Здоровье · " + names);
     meter.role.textContent = squadSideRole(side, members);
   });

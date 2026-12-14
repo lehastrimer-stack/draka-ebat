@@ -48,7 +48,7 @@ function makeMatchPicker(root, { onFighter, onArena, onSide }) {
     if (color) button.style.setProperty("--pick-accent", color);
     const image = new Image();
     image.alt = "";
-    image.src = "assets/" + (file ?? asset + "-portrait.png");
+    image.src = file ? "assets/" + file : fighterImagePath(asset, "portrait");
     const label = document.createElement("span");
     label.textContent = name;
     button.append(image, label);
@@ -92,7 +92,7 @@ function makeMatchPicker(root, { onFighter, onArena, onSide }) {
       const image = side.querySelector("img");
       image.hidden = !fighter;
       if (fighter) {
-        image.src = "assets/" + fighter.asset + ".png";
+        image.src = fighterImagePath(fighter.asset);
         image.style.setProperty("--fighter-size", fighter.height / 335);
       }
       side.querySelector(".pick-side-info span").textContent = labels[index];

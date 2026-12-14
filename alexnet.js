@@ -4,7 +4,7 @@ const alexnetRollTime = .68;
 const alexnetFinisher = { fall: .84, land: 1.27, end: 5.3 };
 const alexnetFall = ["tipping", "floor"].map((pose) => {
   const image = new Image();
-  image.src = "assets/alexnet-fatality-" + pose + ".png";
+  image.src = "assets/alexnet-fatality-" + pose + ".png?v=23";
   return image;
 });
 
