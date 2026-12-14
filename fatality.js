@@ -31,7 +31,7 @@ function startFatality(winner) {
   fatality = {
     winner, hero, loser: victim.id, face, wallX, readyX, t: 0,
     attackerX: attacker.x, attackerY: attacker.y, victimX: victim.x, victimY: victim.y,
-    duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, burgerFinisher.end, artemFinisher.end][hero],
+    duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, burgerFinisher.end, artemFinisher.end, 0, alexnetFinisher.end][hero],
   };
   if (hero === 2) fatality.taxiCrash = Math.random() < .25;
   state = "fatality";
@@ -76,10 +76,11 @@ function finisherLayout() {
   const x = mix(attackerX, readyX, approach);
   const y = ground - attackerY * (1 - approach);
   if (hero === 2 && !fatality.taxiCrash) return taxiDepartureLayout(x, y, victimX, mix(ground - victimY, ground, approach));
-  const waitingX = clamp(readyX + face * [245, 230, 465, 325, 280, 365][hero], wall, arenaWidth - wall);
+  const waitingX = clamp(readyX + face * [245, 230, 465, 325, 280, 365, 0, 330][hero], wall, arenaWidth - wall);
   const before = mix(victimX, waitingX, approach);
   const beforeY = ground - victimY * (1 - approach);
   if (hero === 5) return artemFinisherLayout({ x, y, before, beforeY });
+  if (hero === 7) return { x, y, targetX: before, targetY: beforeY };
   if (hero >= 2) return rosterFinisherLayout({ x, y, before, beforeY, waitingX, approach });
   if (hero === 0) {
     const fly = progress(t, windFinisher.launch, windFinisher.slam);
@@ -122,7 +123,8 @@ function updateFatality(dt) {
   if (crossed(.92)) ui["fight-call"].textContent = "";
   const layout = finisherLayout();
   const { x, y } = layout;
-  if (fatality.hero === 5) cueArtemFatality(crossed, layout);
+  if (fatality.hero === 7) cueAlexnetFatality(crossed, layout);
+  else if (fatality.hero === 5) cueArtemFatality(crossed, layout);
   else if (fatality.hero >= 2) cueRosterFatality(crossed, layout);
   else if (fatality.hero === 0) {
     if (crossed(windFinisher.morph)) {
@@ -463,6 +465,10 @@ function drawGasAndSkull({ x, y }) {
 function drawFatality() {
   const { t, face, hero, loser, wallX } = fatality;
   const layout = finisherLayout();
+  if (hero === 7) {
+    drawAlexnetFatality(layout);
+    return;
+  }
   if (hero === 2 && !fatality.taxiCrash) {
     drawTaxiDeparture(layout);
     return;
