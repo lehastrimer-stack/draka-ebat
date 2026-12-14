@@ -16,6 +16,7 @@
   <script defer src="menu-beats.js"></script>
   <script defer src="music.js"></script>
   <script defer src="menu.js"></script>
+  <script defer src="online.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -35,6 +36,7 @@
       <nav class="menu-nav" aria-label="Главное меню">
         <button type="button" class="menu-button primary" data-menu-mode="cpu">Одиночный бой</button>
         <button type="button" class="menu-button" data-menu-mode="local">На двоих</button>
+        <button type="button" class="menu-button" id="show-online">Онлайн на двоих</button>
         <button type="button" class="menu-button" id="show-controls">Управление</button>
       </nav>
     </div>
@@ -45,7 +47,7 @@
         <div class="eyebrow"><span></span> АРКАДНЫЙ ФАЙТИНГ</div>
         <h1 id="title">ДРАКА <em>ЕБАТЬ</em></h1>
       </div>
-      <div class="modes" aria-label="Режим игры">
+      <div class="modes" id="match-modes" aria-label="Режим игры">
         <button type="button" data-mode="cpu" aria-pressed="true">Против бота</button>
         <button type="button" data-mode="local" aria-pressed="false">На двоих</button>
       </div>
@@ -116,6 +118,33 @@
     <p>Удар ногой в прыжке бьёт с воздуха. С зажатым блоком получается подсечка.</p>
     <p>Два быстрых нажатия в одном направлении — рывок. На телефоне — два касания стрелки.</p>
     <p><kbd>Esc</kbd> — пауза. Приёмы и пассивки выбранных бойцов указаны под ареной.</p>
+  </dialog>
+  <dialog id="online-lobby" class="selection online-lobby" aria-labelledby="online-title">
+    <header class="selection-head">
+      <h2 id="online-title">ОНЛАЙН НА ДВОИХ</h2>
+      <form method="dialog"><button class="selection-close" aria-label="Закрыть онлайн">×</button></form>
+    </header>
+    <div class="online-options">
+      <label>Твой боец <select id="online-fighter"></select></label>
+      <label id="online-arena-label">Арена <select id="online-arena"></select></label>
+    </div>
+    <div class="online-actions">
+      <button type="button" class="cta" id="online-create">Создать бой</button>
+      <button type="button" class="pause-exit" id="online-join">Войти по коду</button>
+      <button type="button" class="pause-exit" id="online-reset" hidden>Начать заново</button>
+    </div>
+    <p id="online-status" role="status">Каждый выбирает своего бойца. Арену выбирает создатель боя.</p>
+    <label class="online-code" id="online-out-label" hidden>
+      <span id="online-out-caption">Код для друга</span>
+      <textarea id="online-out" rows="3" readonly spellcheck="false"></textarea>
+    </label>
+    <button type="button" class="pause-exit" id="online-copy" hidden>Скопировать код</button>
+    <div id="online-in-group" hidden>
+      <label class="online-code"><span id="online-in-caption">Код от друга</span>
+        <textarea id="online-in" rows="3" maxlength="16000" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      </label>
+      <button type="button" class="cta" id="online-apply">Подключиться</button>
+    </div>
   </dialog>
   <dialog id="selection" class="selection" aria-labelledby="selection-title">
     <header class="selection-head">

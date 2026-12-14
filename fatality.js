@@ -46,6 +46,10 @@ function startFatality(winner) {
 }
 
 function finishFatality() {
+  if (isOnlineGuest()) {
+    sendOnline({ type: "command", command: "skip" });
+    return;
+  }
   if (state !== "fatality") return;
   fatality.t = fatality.duration;
   state = "matchEnd";

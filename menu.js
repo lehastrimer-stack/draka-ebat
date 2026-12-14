@@ -176,6 +176,10 @@ function updateMenuCamera(dt) {
 }
 
 function showMainMenu() {
+  if (mode === "online") {
+    closeOnline();
+    mode = "cpu";
+  }
   screenView = "menu";
   state = "demo";
   byId("game-screen").hidden = true;

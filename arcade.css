@@ -224,12 +224,16 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
 }
 .touch-movement button:nth-child(-n+2) { font-size: 14px; }
 .touch-pad button.is-held { color: #281337; background: #ffc0e8; border-color: #ffdff3; }
-@media (any-pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
-  #game-screen:has(.touch:not([hidden])) > .intro,
-  #game-topbar:has(+ .main-menu[hidden]):has(~ #game-screen .touch:not([hidden])) { display: none; }
-  #game-screen:has(.touch:not([hidden])) { padding-top: 6px; }
-  #game-screen:has(.touch:not([hidden])) .stage { max-width: 56svh; min-width: min(100%, 410px); margin-inline: auto; }
-  #game-screen:has(.touch:not([hidden])) .ring { max-height: 49svh; }
+@media (orientation: portrait) {
+  .touch-input #game-screen .intro { flex-wrap: wrap; }
+  .touch-input #game-screen .cards { grid-template-columns: 1fr; }
+  .touch-input #game-screen .stage-foot { flex-wrap: wrap; padding-inline: 8px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .touch-input #game-screen > .intro, .touch-input #game-topbar { display: none; }
+  .touch-input #game-screen { padding-top: 6px; }
+  .touch-input #game-screen .stage { max-width: 56svh; min-width: min(100%, 410px); margin-inline: auto; }
+  .touch-input #game-screen .ring { max-height: 49svh; }
   .touch-pad { max-width: 720px; margin-inline: auto; width: 100%; }
 }
 .selection {
@@ -263,6 +267,17 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
 .controls-table { border-collapse: collapse; width: 100%; margin-top: 15px; font-size: 8px; }
 .controls-table th, .controls-table td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
 .controls-table tbody th { color: var(--muted); font-weight: 400; }
+.online-lobby { max-width: 620px; }
+.online-options, .online-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.online-options label, .online-code { display: grid; gap: 5px; }
+.online-options label { flex: 1 1 170px; }
+.online-lobby select, .online-lobby textarea {
+  width: 100%; padding: 8px; color: var(--paper); background: #160e24;
+  border: 1px solid #77516e; border-radius: 4px; font-size: 16px;
+}
+.online-code { margin: 12px 0 7px; }
+.online-lobby textarea { resize: vertical; font-family: monospace; }
+#online-status { color: var(--aqua); min-height: 2.5em; }
 
 @media (min-width: 721px) {
   .main-menu { align-items: start; }

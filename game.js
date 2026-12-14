@@ -133,6 +133,8 @@ const ui = Object.fromEntries(
 );
 const touchDevice = matchMedia("(any-pointer: coarse)");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let touchInput = touchDevice.matches || navigator.maxTouchPoints > 0;
+document.documentElement.classList.toggle("touch-input", touchInput);
 
 let mode = "cpu";
 let lineup = [0, 1];
@@ -181,6 +183,7 @@ function resetRound(arena = arenas[selectedArena]) {
   shake = 0;
   ui["fight-call"].textContent = "";
   clearKeys();
+  resetOnlineInput();
   updateHud();
 }
 
@@ -195,6 +198,10 @@ function ready() {
 
 function startFight() {
   wakeAudio();
+  if (isOnlineGuest()) {
+    sendOnline({ type: "command", command: "start" });
+    return;
+  }
   if (state === "paused") {
     togglePause();
     return;
@@ -216,6 +223,10 @@ function startFight() {
 }
 
 function togglePause() {
+  if (isOnlineGuest()) {
+    sendOnline({ type: "command", command: "pause" });
+    return;
+  }
   if (state === "fight") {
     state = "paused";
     showOverlay("РАУНД " + pad(round), "ПАУЗА", "Продолжить");
@@ -225,6 +236,7 @@ function togglePause() {
     ui.start.blur();
   }
   clearKeys();
+  resetOnlineInput();
   syncControls();
 }
 
@@ -250,19 +262,20 @@ function finishRound() {
 }
 
 function isBot(index) { return mode === "cpu" && index === 1; }
-function bindings(index) { return keysets[mode === "cpu" ? 0 : index]; }
+function bindings(index) { return keysets[mode === "local" ? index : 0]; }
 
 function renderCards() {
   ui.cards.innerHTML = team.map(({ id }, index) => {
     const fighter = fighters[id];
     const computer = isBot(index);
+    const remote = mode === "online" && index !== (isOnlineGuest() ? 1 : 0);
     const keys = bindings(index).labels;
-    const controls = computer ? "БОТ" :
+    const controls = computer ? "БОТ" : remote ? "ДРУГ" :
       "<kbd>" + keys[0] + "</kbd> <kbd>" + keys[1] + "</kbd> ходьба · <kbd>" + keys[2] +
       "</kbd> прыжок · <kbd>" + keys[3] + "</kbd> блок · <kbd>" + keys[4] + "</kbd> рука · <kbd>" + keys[8] + "</kbd> нога";
     const moves = fighter.moves.map((move, slot) =>
       '<div class="move" style="--move-color:' + move.color + '"><span class="move-icon" aria-hidden="true">' + move.icon + "</span>" +
-      (computer ? "" : '<kbd data-key="' + keys[slot + 5] + '">' + keys[slot + 5] + "</kbd> ") +
+      (computer || remote ? "" : '<kbd data-key="' + keys[slot + 5] + '">' + keys[slot + 5] + "</kbd> ") +
       "<strong>" + move.name + "</strong><small>" + move.desc + "</small></div>",
     ).join("");
     return '<article class="card" style="--fighter:' + fighter.color + '"><div class="card-header"><span class="card-name">' + fighter.name.toUpperCase() +
@@ -284,8 +297,9 @@ function syncControls() {
   ui["skip-fatality"].hidden = state !== "fatality";
   ui.pause.disabled = !playing;
   ui.pause.setAttribute("aria-pressed", String(state === "paused"));
-  ui.touch.hidden = !touchDevice.matches || state !== "fight";
-  ui.touch.lastElementChild.hidden = mode === "cpu";
+  syncTouchControls();
+  byId("match-modes").hidden = mode === "online";
+  byId("choose").hidden = mode === "online";
   for (const button of document.querySelectorAll("[data-mode]")) {
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   }
@@ -295,7 +309,7 @@ function syncControls() {
     meter.shell.style.setProperty("--fighter", fighter.color);
     meter.shell.querySelector("img").src = "assets/" + fighter.asset + "-portrait.png";
     meter.hp.setAttribute("aria-label", "Здоровье · " + fighter.name);
-    meter.role.textContent = isBot(index) ? "БОТ" : mode === "local" && index ? "P2" : "P1";
+    meter.role.textContent = isBot(index) ? "БОТ" : index ? "P2" : "P1";
   });
   renderCards();
   updateHud();
@@ -337,6 +351,9 @@ function wakeAudio() {
 }
 
 function tone(from, to, length, type = "sine", volume = .08, delay = 0) {
+  if (onlineSession?.role === "host" && onlineSession.active && onlineSession.sounds.length < 24) {
+    onlineSession.sounds.push([from, to, length, type, volume, delay]);
+  }
   if (screenView !== "game" || !enabledSound || !audio || audio.state !== "running") return;
   const start = audio.currentTime + delay;
   const osc = audio.createOscillator();
@@ -477,15 +494,15 @@ function applyHit(actor, target, move, face, push = move.push) {
   return blocked;
 }
 
-function humanInput(index) {
+function humanInput(index, held = input, taps = pressed, dash = dashRequests) {
   const [left, right, jump, block, ...attacks] = bindings(index).codes;
   return {
-    walk: Number(input.has(right)) - Number(input.has(left)),
-    dash: Number(dashRequests.has(right)) - Number(dashRequests.has(left)),
-    jump: pressed.has(jump),
-    block: input.has(block),
-    attack: attacks.slice(0, 4).findIndex((key) => pressed.has(key)),
-    kick: pressed.has(attacks[4]),
+    walk: Number(held.has(right)) - Number(held.has(left)),
+    dash: Number(dash.has(right)) - Number(dash.has(left)),
+    jump: taps.has(jump),
+    block: held.has(block),
+    attack: attacks.slice(0, 4).findIndex((key) => taps.has(key)),
+    kick: taps.has(attacks[4]),
   };
 }
 
@@ -594,7 +611,9 @@ function updateGame(dt) {
   const [a, b] = team;
   team.forEach((actor, index) => {
     const target = team[1 - index];
-    const control = isBot(index) ? botInput(actor, target, dt) : humanInput(index);
+    const control = mode === "online" && index === 1
+      ? humanInput(index, onlineRemote.held, onlineRemote.pressed, onlineRemote.dash)
+      : isBot(index) ? botInput(actor, target, dt) : humanInput(index);
     updateFighter(actor, target, control, dt);
   });
   separateFighters(a, b);
@@ -1010,19 +1029,27 @@ function clearKeys() {
   dashRequests.clear();
   touchPointers.clear();
   ui.touch.querySelectorAll(".is-held").forEach((button) => button.classList.remove("is-held"));
+  if (isOnlineGuest()) sendOnline({ type: "keys-reset" });
 }
 
 function press(code) {
   if (input.has(code)) return;
   pressed.add(code);
   input.add(code);
+  let dashed = false;
   if (movementKeys.has(code)) {
     const now = performance.now();
     if (now - (lastDirectionTap.get(code) ?? -Infinity) <= 265) {
       dashRequests.add(code);
+      dashed = true;
       lastDirectionTap.delete(code);
     } else lastDirectionTap.set(code, now);
   }
+  onlineInputChange(code, true, dashed);
+}
+
+function release(code) {
+  if (input.delete(code)) onlineInputChange(code, false);
 }
 
 const gameKeys = new Set(keysets.flatMap(({ codes }) => codes));
@@ -1047,13 +1074,17 @@ window.addEventListener("keydown", (event) => {
     if (!event.repeat) press(event.code);
   }
 });
-window.addEventListener("keyup", (event) => { input.delete(event.code); });
+window.addEventListener("keyup", (event) => release(event.code));
 window.addEventListener("blur", () => {
-  if (state === "fight") togglePause();
-  clearKeys();
+  if (!touchInput) clearKeys();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && state === "fight") togglePause();
+  if (!document.hidden) return;
+  clearKeys();
+  if (!isOnlineGuest() && state === "fight") {
+    togglePause();
+    if (mode === "online") sendOnlineSnapshot(performance.now(), true);
+  }
 });
 
 for (const button of document.querySelectorAll("[data-mode]")) {
@@ -1096,7 +1127,7 @@ keysets.forEach(({ codes }, side) => {
     for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
       button.addEventListener(event, ({ pointerId }) => {
         if (!touchPointers.delete(pointerId) || [...touchPointers.values()].includes(code)) return;
-        input.delete(code);
+        release(code);
         button.classList.remove("is-held");
       });
     }
@@ -1105,26 +1136,48 @@ keysets.forEach(({ codes }, side) => {
   pad.append(movement, attacks);
   ui.touch.append(pad);
 });
-touchDevice.addEventListener("change", syncControls);
+function syncTouchControls() {
+  ui.touch.hidden = !touchInput || (state !== "fight" && state !== "paused");
+  ui.touch.lastElementChild.hidden = mode !== "local";
+  const firstPad = ui.touch.firstElementChild;
+  firstPad.dataset.player = isOnlineGuest() ? "Игрок 2" : "Игрок 1";
+  firstPad.setAttribute("aria-label", firstPad.dataset.player);
+}
+
+function enableTouchControls() {
+  if (touchInput) return;
+  touchInput = true;
+  document.documentElement.classList.add("touch-input");
+  syncTouchControls();
+}
+
+touchDevice.addEventListener("change", ({ matches }) => { if (matches) enableTouchControls(); });
+document.addEventListener("pointerdown", (event) => { if (event.pointerType === "touch") enableTouchControls(); });
 
 ready();
 initSelection();
+initOnline();
 initMenu();
 let previousTime = performance.now();
 function frame(timestamp) {
   const dt = clamp((timestamp - previousTime) / 1000, 0, .04);
   previousTime = timestamp;
-  if (state !== "paused" && state !== "slot") clock += dt;
-  updateGame(dt);
-  if (state === "fatality" && !document.hidden && !selection.open) updateFatality(dt);
-  if (!document.hidden && !selection.open) {
-    if (state === "slot") updateSlot(dt);
-    if (defeat) updateDefeat(dt);
+  if (!isOnlineGuest()) {
+    if (state !== "paused" && state !== "slot") clock += dt;
+    updateGame(dt);
+    if (state === "fatality" && !document.hidden && !selection.open) updateFatality(dt);
+    if (!document.hidden && !selection.open) {
+      if (state === "slot") updateSlot(dt);
+      if (defeat) updateDefeat(dt);
+    }
+    onlineRemote.pressed.clear();
+    onlineRemote.dash.clear();
+    animateEffects(dt);
+    sendOnlineSnapshot(timestamp);
   }
   updateCamera(dt);
   pressed.clear();
   dashRequests.clear();
-  animateEffects(dt);
   drawScene();
   animateMenuTitle(timestamp);
   updateGameMusic();
