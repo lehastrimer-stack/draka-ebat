@@ -115,7 +115,7 @@ const attackSprites = fighters.map(({ asset, moves }, id) => Object.fromEntries(
   [punch, { kind: "punch-alt" }, airPunch, ...Object.values(kicks), ...moves,
     ...(id === 5 ? [{ kind: "cane-windup" }] : [])].map(({ kind }) => {
     const image = new Image();
-    const revision = { punch: id === 5 ? "?v=7" : "?v=8", "punch-alt": "?v=8", "beat-salad": "?v=10" }[kind] ?? "";
+    const revision = { punch: id === 5 ? "?v=7" : "?v=8", "punch-alt": "?v=8", "beat-salad": "?v=11" }[kind] ?? "";
     image.src = "assets/" + asset + "-" + kind + ".png" + revision;
     return [kind, image];
   }),
