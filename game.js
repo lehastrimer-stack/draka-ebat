@@ -69,7 +69,7 @@ const fighters = [
     noFatality: true,
     moves: [
       { kind: "beat-salad", name: "Салат из битов", desc: "Играет на синтезаторе. Каждый удар бита наносит урон и отталкивает, мешая подойти", icon: "♫", range: 423, damage: 2.4, push: 250, wait: .28, duration: 2.46, cd: 7.3, color: "#cf8aff" },
-      { kind: "beryl", name: "Взял берил и всех побрил", desc: "Приседает и выпускает очередь из пяти выстрелов", icon: "»", range: 695, damage: 3.2, push: 105, wait: .28, duration: .91, cd: 5.5, color: "#ffc86b" },
+      { kind: "beryl", name: "Взял берил и всех побрил", desc: "Приседает и выпускает очередь из пяти выстрелов через всю арену", icon: "»", damage: 3.2, push: 105, wait: .28, duration: .91, cd: 5.5, color: "#ffc86b" },
       { kind: "bigerek", name: "Бигерек", desc: "Выпивает йогурт и выпускает облако на 10 секунд. Оно замедляет и понемногу отнимает HP", icon: "✣", range: 335, wait: .52, duration: 1.02, cd: 13, color: "#b3ed67" },
     ],
   },
@@ -493,6 +493,7 @@ function cast(actor, target, action) {
 }
 
 function attackRange(move, target) {
+  if (move.kind === "beryl") return arenaWidth;
   return move.range + fighters[target.id].hurtWidth * (move.kind === "punch" || move.kind === "air-punch" || kickKinds.has(move.kind) ? 1 : .40);
 }
 

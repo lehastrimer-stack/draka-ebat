@@ -220,7 +220,7 @@ function updateProjectiles(dt) {
     const travel = Math.max(0, shot.t - shot.delay);
     if (!travel || shot.expired) continue;
     const delta = Math.min(dt, travel);
-    const oldX = shot.x;
+    const oldX = previous <= shot.delay ? shot.startX ?? shot.x : shot.x;
     shot.x += shot.face * shot.speed * delta;
     shot.y += shot.vy * delta;
     if (shot.item) shot.vy += 405 * delta;

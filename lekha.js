@@ -16,10 +16,11 @@ function castLekhaMove(actor, target, { move, face }) {
   if (move.kind === "beryl") {
     const x = actor.x + face * 132;
     const y = ground - actor.y - 138;
+    const speed = 1640;
     for (let shot = 0; shot < 5; shot++) {
       const delay = shot * .098;
-      projectiles.push({ actor, target, move, face, x, y, delay, t: 0, life: move.range / 1640,
-        radius: 11, speed: 1640, vy: 0 });
+      projectiles.push({ actor, target, move, face, x, y, startX: actor.x, delay, t: 0, life: arenaWidth / speed,
+        radius: 11, speed, vy: 0 });
       effects.push({ kind: "lekha-flash", x, y, face, delay, duration: delay + .09, life: delay + .09 });
       tone(159, 47, .091, "triangle", .13, delay);
       noiseHit(.073, .085, 850, delay);
@@ -62,9 +63,10 @@ function updateLekhaFields(dt) {
     if (field.pulse >= lekhaBass.length || age + .001 < field.pulse * lekhaBeatStep) continue;
     const step = field.pulse++;
     const pitch = lekhaBass[step];
-    tone(pitch, pitch * .96, .21, "triangle", .16);
-    tone(pitch * 4, pitch * 3.99, .14, "square", .055);
-    if (step % 2 === 0) tone(132, 42, .17, "sine", .18);
+    tone(pitch * .5, pitch * .49, .25, "sine", .17);
+    tone(pitch, pitch * .96, .24, "triangle", .23);
+    tone(pitch * 4, pitch * 3.99, .14, "square", .045);
+    if (step % 2 === 0) tone(104, 35, .22, "sine", .22);
     else noiseHit(.10, .12, 1180);
     if (target.life > 0 && field.distance >= 0 && field.distance <= move.range + fighters[target.id].hurtWidth) {
       applyHit(actor, target, move, face);
