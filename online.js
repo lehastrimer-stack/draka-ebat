@@ -2,8 +2,8 @@
 
 const onlineLobby = document.getElementById("online-lobby");
 const roomAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const roomPeerPrefix = "draka-ebat-eight-room-";
-const onlineChannelLabel = "draka-room-v5";
+const roomPeerPrefix = "draka-ebat-nine-room-";
+const onlineChannelLabel = "draka-room-v6";
 const inviteField = "invite";
 const onlineRemote = { held: new Set(), pressed: new Set(), dash: new Set() };
 const onlineStates = new Set(["ready", "fight", "paused", "roundEnd", "matchEnd", "fatality", "victory", "slot", "kings"]);

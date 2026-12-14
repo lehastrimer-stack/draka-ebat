@@ -6,8 +6,8 @@
 // Работает через тот же onlineSession, что и онлайн на двоих, но в своих комнатах.
 
 const squadLobby = document.getElementById("squad-lobby");
-const squadRoomPrefix = "draka-ebat-squad-room-";
-const squadChannelLabel = "draka-squad-v1";
+const squadRoomPrefix = "draka-ebat-squad9-room-";
+const squadChannelLabel = "draka-squad-v2";
 const squadInviteField = "squad";
 const squadRemotes = [0, 1, 2, 3].map(() => ({ held: new Set(), pressed: new Set(), dash: new Set() }));
 const squadDefaultStatus = "Двое — вместе против лестницы ботов. Трое или четверо — 2 на 2, свободное место займёт бот.";

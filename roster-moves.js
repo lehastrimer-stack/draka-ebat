@@ -223,7 +223,7 @@ function updateProjectiles(dt) {
     const oldX = previous <= shot.delay ? shot.startX ?? shot.x : shot.x;
     shot.x += shot.face * shot.speed * delta;
     shot.y += shot.vy * delta;
-    if (shot.item) shot.vy += 405 * delta;
+    if (shot.item || shot.arc) shot.vy += 405 * delta;
     const { target } = shot;
     const def = fighters[target.id];
     const feet = ground - target.y;
@@ -239,9 +239,11 @@ function updateProjectiles(dt) {
       if (shot.move.kind === "cream") burst(shot.x, shot.y, "#fff0d3", 15, 135);
       if (shot.move.kind === "beryl") burst(shot.x, shot.y, "#ffd477", 7, 174);
       if (shot.item) burst(shot.x, shot.y, shot.item.color, 14, 194);
+      if (vanekShotKinds.has(shot.move.kind)) vanekShotLanded(shot, true, blocked);
       shot.expired = true;
     } else if (travel >= shot.life || shot.x < 0 || shot.x > arenaWidth || shot.y > ground) {
       if (shot.item && previous > shot.delay) burst(shot.x, Math.min(shot.y, ground), shot.item.color, 8, 137);
+      if (vanekShotKinds.has(shot.move.kind)) vanekShotLanded(shot, false, false);
       shot.expired = true;
     }
   }
@@ -339,6 +341,8 @@ function drawRosterCombat() {
       drawArenaProp(shot.item.arenaKind, shot.x, shot.y, t * 9 * shot.face);
     } else if (shot.item) {
       drawLoot(shot.item, shot.x, shot.y, t * 10 * shot.face);
+    } else if (vanekShotKinds.has(shot.move.kind)) {
+      drawVanekShot(shot, t);
     } else if (shot.move.kind === "beryl") {
       ctx.fillStyle = "#ee9958";
       ctx.fillRect(Math.min(shot.x, shot.x - shot.face * 36), shot.y - 2, 36, 4);

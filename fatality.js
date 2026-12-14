@@ -31,7 +31,7 @@ function startFatality(winner) {
   fatality = {
     winner, hero, loser: victim.id, face, wallX, readyX, t: 0,
     attackerX: attacker.x, attackerY: attacker.y, victimX: victim.x, victimY: victim.y,
-    duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, burgerFinisher.end, artemFinisher.end, 0, alexnetFinisher.end][hero],
+    duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, burgerFinisher.end, artemFinisher.end, 0, alexnetFinisher.end, vanekFinisher.end][hero],
   };
   if (hero === 2) fatality.taxiCrash = Math.random() < .25;
   state = "fatality";
@@ -76,11 +76,11 @@ function finisherLayout() {
   const x = mix(attackerX, readyX, approach);
   const y = ground - attackerY * (1 - approach);
   if (hero === 2 && !fatality.taxiCrash) return taxiDepartureLayout(x, y, victimX, mix(ground - victimY, ground, approach));
-  const waitingX = clamp(readyX + face * [245, 230, 465, 325, 280, 365, 0, 330][hero], wall, arenaWidth - wall);
+  const waitingX = clamp(readyX + face * [245, 230, 465, 325, 280, 365, 0, 330, 300][hero], wall, arenaWidth - wall);
   const before = mix(victimX, waitingX, approach);
   const beforeY = ground - victimY * (1 - approach);
   if (hero === 5) return artemFinisherLayout({ x, y, before, beforeY });
-  if (hero === 7) return { x, y, targetX: before, targetY: beforeY };
+  if (hero === 7 || hero === 8) return { x, y, targetX: before, targetY: beforeY };
   if (hero >= 2) return rosterFinisherLayout({ x, y, before, beforeY, waitingX, approach });
   if (hero === 0) {
     const fly = progress(t, windFinisher.launch, windFinisher.slam);
@@ -105,6 +105,10 @@ function fatalityFocus() {
   const { x, y, targetX, targetY } = layout;
   const { face, hero, t, wallX } = fatality;
   if (hero === 2) return taxiFocus(layout);
+  if (hero === 8) {
+    const focus = vanekFatalityFocus(layout);
+    if (focus) return focus;
+  }
   let focusX = targetX;
   if (hero === 0 && t >= windFinisher.slam) focusX = wallX;
   if (hero === 1 && t >= gulpFinisher.swallow) {
@@ -123,7 +127,8 @@ function updateFatality(dt) {
   if (crossed(.92)) ui["fight-call"].textContent = "";
   const layout = finisherLayout();
   const { x, y } = layout;
-  if (fatality.hero === 7) cueAlexnetFatality(crossed, layout);
+  if (fatality.hero === 8) cueVanekFatality(crossed, layout);
+  else if (fatality.hero === 7) cueAlexnetFatality(crossed, layout);
   else if (fatality.hero === 5) cueArtemFatality(crossed, layout);
   else if (fatality.hero >= 2) cueRosterFatality(crossed, layout);
   else if (fatality.hero === 0) {
@@ -467,6 +472,10 @@ function drawFatality() {
   const layout = finisherLayout();
   if (hero === 7) {
     drawAlexnetFatality(layout);
+    return;
+  }
+  if (hero === 8) {
+    drawVanekFatality(layout);
     return;
   }
   if (hero === 2 && !fatality.taxiCrash) {

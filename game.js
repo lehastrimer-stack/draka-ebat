@@ -81,6 +81,14 @@ const fighters = [
       { kind: "alex-wheeze", name: "Невнятный тихий хрип", desc: "Тихий хрип и реплика", icon: "…", wait: .16, duration: .48, cd: 1.65, color: "#b3cde1" },
     ],
   },
+  {
+    name: "Ванек", asset: "vanek-retro", role: "Молочко и Nemiroff", color: "#ffb3d9", speed: 296, height: 318, hurtWidth: 50,
+    moves: [
+      { kind: "milk", name: "Молочко", desc: "Задирает футболку и жёстко стреляет молоком из сосков", icon: "◉", range: 470, damage: 4, push: 110, wait: .30, duration: .80, cd: 4.2, color: "#fffaf0" },
+      { kind: "nemiroff", name: "Розовый Nemiroff", desc: "Швыряет стеклянную бутылку 0,5 по дуге", icon: "♦", range: 640, damage: 17, push: 260, wait: .30, duration: .62, cd: 4.6, color: "#ff7ab8" },
+      { kind: "words", name: "Сложное слово", desc: "Выкрикивает умное слово: урон и оглушение. Чаще всего «Канцероген» или «Эмульсия»", icon: "Аа", range: 560, damage: 9, push: 60, stun: 1.25, wait: .24, duration: .58, cd: 5.4, color: "#ffe27a" },
+    ],
+  },
 ];
 const passiveLabels = [
   "На низком здоровье чёрная «Гранта» наносит 24 урона и оглушает на 0,25 с.",
@@ -91,6 +99,7 @@ const passiveLabels = [
   "На низком здоровье из карманов вырывается жёлтый пар, который отравляет и отбрасывает соперника.",
   "На бис. При 25 HP или ниже один раз за раунд сразу перезаряжает все три приёма.",
   "Откат. При попадании кресло откатывается назад сильнее обычного.",
+  "Весельчак. Оглушив соперника словом, ржёт и восстанавливает 4 HP.",
 ];
 const punch = { kind: "punch", name: "Удар", range: 164, damage: 7, push: 180, wait: .10, duration: .30, color: colors.white };
 const airPunch = { kind: "air-punch", name: "Удар рукой в прыжке", range: 176, damage: 10, push: 250, wait: .11, duration: .36, color: "#ffd6a2" };
@@ -161,11 +170,15 @@ const poseDetails = [
   { punch: [.43, 241, 68, 173], "chair-ram": [.48, 233], "alex-yell": [.5, 250], "alex-wheeze": [.5, 243],
     kick: [.39, 242, 73, 132], "air-kick": [.39, 223, 73, 64], "low-kick": [.40, 212, 76, 36],
     "walk-1": [.5, 245], "walk-2": [.5, 245], "walk-3": [.5, 245], block: [.5, 236] },
+  { punch: [.333, 318, 90, 242], "punch-alt": [.351, 318, 82, 240], milk: [.481, 318, 14, 220], nemiroff: [.394, 318, 66, 283], words: [.371, 318, 30, 275],
+    kick: [.394, 318, 90, 189], "air-kick": [.359, 318, 94, 111], "low-kick": [.37, 240, 103, 19],
+    "walk-1": [.477, 320], "walk-2": [.319, 324], "walk-3": [.418, 320], block: [.482, 310] },
 ];
 poseDetails.forEach((poses) => {
   poses["punch-alt"] ??= poses.punch;
   poses["air-punch"] = [.41, poses.punch[1] * .83, 73, 82];
 });
+poseDetails[8]["air-punch"] = [.254, 318, 86, 222];
 // Кадры нарисованы в разном масштабе: без поправки боец заметно растёт или
 // сжимается при смене позы. Множитель подгоняет кадр под размер стойки;
 // точка вылета удара масштабируется вместе с картинкой.
@@ -177,6 +190,7 @@ const poseScaleFixes = [
   {},
   { block: .8, punch: .9, "air-kick": .8, "air-punch": .9, cane: .85, carbonara: .92, "cane-windup": .87 },
   { block: .88 },
+  {},
   {},
 ];
 poseDetails.forEach((poses, id) => {
@@ -512,7 +526,7 @@ function burst(x, y, color, count, force = 185) {
 
 function cast(actor, target, action) {
   const { move, face } = action;
-  if (castAlexnetMove(actor, action) || castLekhaMove(actor, target, action) || castArtemMove(actor, target, action) || castRosterMove(actor, target, action)) return;
+  if (castAlexnetMove(actor, action) || castVanekMove(actor, target, action) || castLekhaMove(actor, target, action) || castArtemMove(actor, target, action) || castRosterMove(actor, target, action)) return;
   const dist = Math.abs(target.x - actor.x);
   const [, , emitterX, emitterY] = poseDetails[actor.id][action.alt ? "punch-alt" : move.kind];
   const x = actor.x + face * emitterX;

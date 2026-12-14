@@ -72,7 +72,7 @@ function rapBeat() {
 }
 
 function startDefeat(loser, overlay) {
-  const pose = loser.id === 1 ? (Math.random() < .5 ? 1 : 2) : [0, 1, 3, 4, 5, 6, 7, 9][loser.id];
+  const pose = loser.id === 1 ? (Math.random() < .5 ? 1 : 2) : [0, 1, 3, 4, 5, 6, 7, 9, 10][loser.id];
   defeat = { loser, pose, t: 0, overlay };
   ui.overlay.hidden = true;
   projectiles = [];
@@ -89,6 +89,7 @@ function startDefeat(loser, overlay) {
 function defeatPose(actor) {
   if (defeat?.loser !== actor) return null;
   const { pose, t } = defeat;
+  if (pose === 10) return vanekDefeatPose(t);
   if (pose === 9) return { image: alexnetFall[t < .35 ? 0 : 1], size: [.45, t < .35 ? 211 : 166], tilt: 0 };
   const frame = pose === 7 && t < .32 ? 8 : pose;
   return {
@@ -157,7 +158,7 @@ function updatePassives(dt) {
         });
         burst(x, ground - 172, "#ade772", 13, 109);
       }
-    } else if (actor.id === 7) {
+    } else if (actor.id === 7 || actor.id === 8) {
       continue;
     } else if (actor.id === 6) {
       updateLekhaPassive(actor);

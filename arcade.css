@@ -315,7 +315,7 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
   letter-spacing: .12em; text-transform: uppercase;
 }
 .pick-roster, .pick-arenas { display: grid; gap: 6px; }
-.pick-roster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pick-roster { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .pick-arenas { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .pick-option {
   --pick-accent: var(--aqua);
@@ -414,13 +414,13 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
 .squad-slot.is-ready small { color: var(--aqua); }
 .squad-slot.is-empty { grid-template-columns: 1fr; opacity: .6; }
 .squad-slot.is-empty span, .squad-slot.is-empty b { grid-row: auto; }
-.squad-roster { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.squad-roster { grid-template-columns: repeat(9, minmax(0, 1fr)); }
 .squad-arena { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 9px; }
 .squad-arena select { padding: 6px; color: var(--paper); background: #160e24; border: 1px solid #77516e; border-radius: 4px; font: inherit; }
 .controls-subtitle { margin: 18px 0 4px; font-size: 10px; color: var(--paper); }
 .touch-depth { display: none; }
 .squad-touch .touch-depth { display: block; }
 @media (max-width: 720px) {
-  .squad-roster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .squad-roster { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .squad-slots { grid-template-columns: 1fr; }
 }
