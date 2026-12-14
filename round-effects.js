@@ -1,6 +1,6 @@
 "use strict";
 
-const defeatSprites = ["bashik-lipstick", "goshan-cry", "goshan-sleep", "mipsh-phone", "abdullin-angry", "igor-sit", "artem-broken"].map((pose) => {
+const defeatSprites = ["bashik-lipstick", "goshan-cry", "goshan-sleep", "mipsh-phone", "abdullin-angry", "igor-sit", "artem-broken", "lekha-knees", "lekha-kneel-drop"].map((pose) => {
   const image = new Image();
   image.src = "assets/defeat-" + pose + ".png";
   return image;
@@ -11,7 +11,7 @@ const ladaScale = 1.46;
 const ladaHalfWidth = 181 * ladaScale;
 const ladaEntry = ladaHalfWidth + 40;
 const ladaSpeed = 1510;
-const defeatHeights = [267, 214, 119, 158, 304, 177, 283];
+const defeatHeights = [267, 214, 119, 158, 304, 177, 283, 179, 220];
 let defeat;
 let slotSpin;
 let passiveEvents;
@@ -72,10 +72,11 @@ function rapBeat() {
 }
 
 function startDefeat(loser, overlay) {
-  const pose = loser.id === 1 ? (Math.random() < .5 ? 1 : 2) : [0, 1, 3, 4, 5, 6][loser.id];
+  const pose = loser.id === 1 ? (Math.random() < .5 ? 1 : 2) : [0, 1, 3, 4, 5, 6, 7][loser.id];
   defeat = { loser, pose, t: 0, overlay };
   ui.overlay.hidden = true;
   projectiles = [];
+  effects = effects.filter(({ kind }) => kind !== "bigerek" && kind !== "beat-salad" && kind !== "lekha-flash");
   passiveEvents = [];
   for (const actor of team) {
     actor.action = actor.flight = actor.slide = null;
@@ -88,8 +89,9 @@ function startDefeat(loser, overlay) {
 function defeatPose(actor) {
   if (defeat?.loser !== actor) return null;
   const { pose, t } = defeat;
+  const frame = pose === 7 && t < .32 ? 8 : pose;
   return {
-    image: defeatSprites[pose], size: [.5, defeatHeights[pose]],
+    image: defeatSprites[frame], size: [.5, defeatHeights[frame]],
     tilt: pose === 2 ? Math.sin(t * 3.5) * .013 : pose === 4 ? Math.sin(t * 15) * .018 : Math.sin(t * 5) * .024,
   };
 }
@@ -126,6 +128,15 @@ function updateDefeat(dt) {
     tone(121, 71, .18, "square", .056);
     burst(loser.x + loser.face * 32, ground - 200, "#ff6d66", 12, 163);
   }
+  if (pose === 7 && crossed(.32)) {
+    tone(121, 44, .17, "triangle", .14);
+    burst(loser.x, ground - 8, "#cbb5a7", 11, 112);
+  }
+  if (pose === 7 && crossed(.43)) {
+    say(loser, "Да ёбаный метроном!");
+    loser.lineTime = 2.8;
+    arcadeVocal([280, 290, 632, 221, 175], .072);
+  }
 }
 
 function updatePassives(dt) {
@@ -145,6 +156,8 @@ function updatePassives(dt) {
         });
         burst(x, ground - 172, "#ade772", 13, 109);
       }
+    } else if (actor.id === 6) {
+      updateLekhaPassive(actor);
     } else if (actor.id === 2) {
       updateGuardAura(actor, enemy, dt);
     } else if (!passive.used && actor.life <= 23) {

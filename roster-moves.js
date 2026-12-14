@@ -237,6 +237,7 @@ function updateProjectiles(dt) {
         burst(target.x + shot.face * 22, feet - def.height * .84, "#f56b83", 5, 147);
       }
       if (shot.move.kind === "cream") burst(shot.x, shot.y, "#fff0d3", 15, 135);
+      if (shot.move.kind === "beryl") burst(shot.x, shot.y, "#ffd477", 7, 174);
       if (shot.item) burst(shot.x, shot.y, shot.item.color, 14, 194);
       shot.expired = true;
     } else if (travel >= shot.life || shot.x < 0 || shot.x > arenaWidth || shot.y > ground) {
@@ -337,6 +338,11 @@ function drawRosterCombat() {
       drawArenaProp(shot.item.arenaKind, shot.x, shot.y, t * 9 * shot.face);
     } else if (shot.item) {
       drawLoot(shot.item, shot.x, shot.y, t * 10 * shot.face);
+    } else if (shot.move.kind === "beryl") {
+      ctx.fillStyle = "#ee9958";
+      ctx.fillRect(Math.min(shot.x, shot.x - shot.face * 36), shot.y - 2, 36, 4);
+      ctx.fillStyle = "#fff3b1";
+      ctx.fillRect(shot.x - 6, shot.y - 3, 12, 6);
     } else if (shot.move.kind === "cream") {
       const { x, y, face, radius } = shot;
       polygon("#c4d2e0", [x - face * radius * 2.2, y + 9, x, y - radius * .85,

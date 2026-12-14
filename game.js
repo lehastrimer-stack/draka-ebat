@@ -64,6 +64,15 @@ const fighters = [
       { kind: "carbonara", name: "Карбонара", desc: "Съедает пасту и восстанавливает до 20 HP", icon: "▣", wait: .55, duration: .86, cd: 10, color: "#f1d49a" },
     ],
   },
+  {
+    name: "Лёха", asset: "lekha-retro", role: "Пианино и йогурт", color: "#d3a9ff", speed: 281, height: 292, hurtWidth: 57,
+    noFatality: true,
+    moves: [
+      { kind: "beat-salad", name: "Салат из битов", desc: "Играет на пианино. Каждый удар бита наносит урон и отталкивает, мешая подойти", icon: "♫", range: 423, damage: 2.4, push: 250, wait: .28, duration: 2.46, cd: 7.3, color: "#cf8aff" },
+      { kind: "beryl", name: "Взял берил и всех побрил", desc: "Приседает и выпускает очередь из пяти выстрелов", icon: "»", range: 695, damage: 3.2, push: 105, wait: .28, duration: .91, cd: 5.5, color: "#ffc86b" },
+      { kind: "bigerek", name: "Бигерек", desc: "Выпивает йогурт и выпускает облако на 10 секунд. Оно замедляет и понемногу отнимает HP", icon: "✣", range: 335, wait: .52, duration: 1.02, cd: 13, color: "#b3ed67" },
+    ],
+  },
 ];
 const passiveLabels = [
   "На низком здоровье чёрная «Гранта» наносит 24 урона и оглушает на 0,25 с.",
@@ -72,6 +81,7 @@ const passiveLabels = [
   "Периодически в соперника летят малосольные огурцы.",
   "На низком здоровье Алёна прибегает и оглушает соперника криком.",
   "На низком здоровье из карманов вырывается жёлтый пар, который отравляет и отбрасывает соперника.",
+  "На бис. При 25 HP или ниже один раз за раунд сразу перезаряжает все три приёма.",
 ];
 const punch = { kind: "punch", name: "Удар", range: 164, damage: 7, push: 180, wait: .10, duration: .30, color: colors.white };
 const airPunch = { kind: "air-punch", name: "Удар рукой в прыжке", range: 176, damage: 10, push: 250, wait: .11, duration: .36, color: "#ffd6a2" };
@@ -136,6 +146,9 @@ const poseDetails = [
   { punch: [.40, 274, 131, 190], "punch-alt": [.42, 274, 76, 195], cane: [.47, 285, 96, 188], "cane-windup": [.58, 309], "one-c": [.49, 286, 52, 228], carbonara: [.5, 283, 48, 215],
     kick: [.36, 272, 75, 156], "air-kick": [.37, 253, 67, 45], "low-kick": [.30, 151, 59, 34],
     "walk-1": [.5, 286], "walk-2": [.5, 287], "walk-3": [.5, 286], block: [.5, 266] },
+  { punch: [.43, 278, 77, 208], "beat-salad": [.25, 289], beryl: [.36, 178], bigerek: [.50, 292],
+    kick: [.38, 269, 76, 176], "air-kick": [.39, 242, 70, 53], "low-kick": [.35, 162, 68, 34],
+    "walk-1": [.5, 292], "walk-2": [.5, 293], "walk-3": [.5, 292], block: [.5, 244] },
 ];
 poseDetails.forEach((poses) => {
   poses["punch-alt"] ??= poses.punch;
@@ -267,7 +280,7 @@ function finishRound() {
   const winner = Math.abs(a.life - b.life) < .001 ? -1 : Number(b.life > a.life);
   if (winner >= 0) wins[winner]++;
   const complete = wins.includes(2);
-  if (complete && winner >= 0 && team[1 - winner].life <= 0) {
+  if (complete && winner >= 0 && team[1 - winner].life <= 0 && !fighters[team[winner].id].noFatality) {
     startFatality(winner);
     return;
   }
@@ -447,7 +460,7 @@ function burst(x, y, color, count, force = 185) {
 
 function cast(actor, target, action) {
   const { move, face } = action;
-  if (castArtemMove(actor, target, action) || castRosterMove(actor, target, action)) return;
+  if (castLekhaMove(actor, target, action) || castArtemMove(actor, target, action) || castRosterMove(actor, target, action)) return;
   const dist = Math.abs(target.x - actor.x);
   const [, , emitterX, emitterY] = poseDetails[actor.id][action.alt ? "punch-alt" : move.kind];
   const x = actor.x + face * emitterX;
@@ -609,8 +622,9 @@ function updateFighter(actor, target, control, dt) {
       if (move === airPunch) actor.vx += actor.face * 175;
     }
   }
-  const speed = fighters[actor.id].speed;
-  actor.x = clamp(actor.x + (actor.walking * speed + actor.vx) * dt, wall, arenaWidth - wall);
+  const slow = insideLekhaCloud(actor) ? .52 : 1;
+  const speed = fighters[actor.id].speed * slow;
+  actor.x = clamp(actor.x + (actor.walking * speed + actor.vx * slow) * dt, wall, arenaWidth - wall);
   if (actor.walking && !actor.y) actor.stride = (actor.stride + 1 + actor.walking * actor.face * speed * dt / 128) % 1;
   actor.vx *= Math.exp(-4.8 * dt);
   if (actor.y > 0 || actor.vy > 0) {
@@ -675,6 +689,7 @@ function updateGame(dt) {
   }
   if (!grapple) updateProjectiles(dt);
   updateArtemStrikes(dt);
+  updateLekhaFields(dt);
   updateHud();
   if (!grapple && !team.some((actor) => actor.life <= 0 && actor.slide) && (time <= 0 || a.life <= 0 || b.life <= 0)) finishRound();
   else if (state === "fight" && !grapple && a.life > 0 && b.life > 0) updatePassives(dt);
@@ -733,7 +748,9 @@ function drawChain(length, rise, color) {
   ctx.restore();
 }
 
-function drawEffect({ kind, x, y, face, reach, color, duration, life, tether }) {
+function drawEffect(effect) {
+  if (drawLekhaEffect(effect)) return;
+  const { kind, x, y, face, reach, color, duration, life, tether } = effect;
   const t = 1 - life / duration;
   if (kind === "one-c-drop") {
     drawOneC(x, y, t);
