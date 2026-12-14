@@ -154,6 +154,24 @@ poseDetails.forEach((poses) => {
   poses["punch-alt"] ??= poses.punch;
   poses["air-punch"] = [.41, poses.punch[1] * .83, 73, 82];
 });
+// Кадры нарисованы в разном масштабе: без поправки боец заметно растёт или
+// сжимается при смене позы. Множитель подгоняет кадр под размер стойки;
+// точка вылета удара масштабируется вместе с картинкой.
+const poseScaleFixes = [
+  { block: .95, chirp: .88, joke: .88, wind: .87, "air-kick": .92, "air-punch": .92 },
+  { punch: 1.15, "punch-alt": 1.15, kick: 1.12, beer: .95, block: 1.05 },
+  { punch: 1.12, "punch-alt": 1.12, kick: 1.1, slam: .88, rap: .9, throw: .88 },
+  { punch: 1.15, "punch-alt": 1.15, kick: 1.12, pounce: 1.08, block: .96 },
+  {},
+  { block: .8, punch: .9, "air-kick": .8, "air-punch": .9, cane: .85, carbonara: .92, "cane-windup": .87 },
+  { block: .88 },
+];
+poseDetails.forEach((poses, id) => {
+  for (const [pose, factor] of Object.entries(poseScaleFixes[id])) {
+    const [offset, ...sizes] = poses[pose];
+    poses[pose] = [offset, ...sizes.map((value) => value * factor)];
+  }
+});
 const walkCycle = ["walk-1", "walk-2", "walk-3", "walk-2"];
 const hud = ["left", "right"].map((side) => ({
   hp: byId(side + "-hp"), role: byId(side + "-role"), wins: byId(side + "-wins"),
