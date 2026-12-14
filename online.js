@@ -2,8 +2,8 @@
 
 const onlineLobby = document.getElementById("online-lobby");
 const roomAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const roomPeerPrefix = "draka-ebat-room-";
-const onlineChannelLabel = "draka-room-v1";
+const roomPeerPrefix = "draka-ebat-props-room-";
+const onlineChannelLabel = "draka-room-v2";
 const inviteField = "invite";
 const onlineRemote = { held: new Set(), pressed: new Set(), dash: new Set() };
 const onlineStates = new Set(["ready", "fight", "paused", "roundEnd", "matchEnd", "fatality", "slot"]);
@@ -334,7 +334,7 @@ function sendOnlineSnapshot(timestamp, force = false) {
   session.lastSnapshot = timestamp;
   const snapshot = {
     type: "state", state, round, time, wins, clock, shake, team: team.map((actor) => ({ ...actor })),
-    effects, particles: particles.slice(-64), floorScuffs, grapple, projectiles, passiveEvents, defeat, slotSpin, fatality,
+    effects, particles: particles.slice(-64), floorScuffs, grapple, projectiles, passiveEvents, defeat, slotSpin, fatality, arenaProps,
     sounds: session.sounds.splice(0),
     call: ui["fight-call"].textContent,
     overlay: ui.overlay.hidden ? null : [ui["overlay-kicker"].textContent, ui["overlay-title"].textContent, ui.start.firstChild.textContent.trim()],
@@ -366,6 +366,7 @@ function applyOnlineSnapshot(snapshot) {
   floorScuffs = snapshot.floorScuffs;
   grapple = revive(snapshot.grapple);
   projectiles = revive(snapshot.projectiles);
+  arenaProps = snapshot.arenaProps;
   passiveEvents = revive(snapshot.passiveEvents);
   defeat = revive(snapshot.defeat);
   slotSpin = revive(snapshot.slotSpin);

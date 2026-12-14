@@ -333,7 +333,9 @@ function drawRosterCombat() {
   for (const shot of projectiles) {
     if (shot.t <= shot.delay) continue;
     const t = shot.t - shot.delay;
-    if (shot.item) {
+    if (shot.item?.arenaKind) {
+      drawArenaProp(shot.item.arenaKind, shot.x, shot.y, t * 9 * shot.face);
+    } else if (shot.item) {
       drawLoot(shot.item, shot.x, shot.y, t * 10 * shot.face);
     } else if (shot.move.kind === "cream") {
       const { x, y, face, radius } = shot;

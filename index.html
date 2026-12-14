@@ -5,20 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10081e">
   <title>Драка ебать</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="arcade.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="arcade.css?v=5">
   <script defer src="fatality.js"></script>
-  <script defer src="roster-moves.js"></script>
+  <script defer src="roster-moves.js?v=5"></script>
   <script defer src="roster-fatality.js"></script>
   <script defer src="round-effects.js"></script>
-  <script defer src="locations.js"></script>
+  <script defer src="locations.js?v=5"></script>
+  <script defer src="arena-props.js"></script>
   <script defer src="selection.js?v=2"></script>
   <script defer src="menu-beats.js"></script>
   <script defer src="music.js"></script>
-  <script defer src="menu.js"></script>
+  <script defer src="menu.js?v=5"></script>
   <script defer src="assets/peerjs-1.5.5.min.js"></script>
-  <script defer src="online.js?v=4"></script>
-  <script defer src="game.js"></script>
+  <script defer src="online.js?v=5"></script>
+  <script defer src="game.js?v=5"></script>
 </head>
 <body>
   <header class="topbar" id="game-topbar" hidden>
@@ -94,6 +95,7 @@
       </div>
     </section>
     <div class="touch" id="touch" aria-label="Сенсорное управление" hidden></div>
+    <p class="arena-item-hint" id="arena-item-hint" hidden></p>
     <section class="guide" aria-labelledby="moves-title">
       <div class="guide-head"><h2 id="moves-title">ПРИЁМЫ БОЙЦОВ</h2><span>Матч до двух побед. Фаталити после решающего нокаута.</span></div>
       <div class="cards" id="cards"></div>
@@ -118,6 +120,7 @@
     </table>
     <p>Удар ногой в прыжке бьёт с воздуха. С зажатым блоком получается подсечка.</p>
     <p>Два быстрых нажатия в одном направлении — рывок. На телефоне — два касания стрелки.</p>
+    <p>Подойди к предмету на заднем плане и нажми <kbd>E</kbd>, <kbd>U</kbd> для второго игрока за одной клавиатурой или «Предмет» на телефоне. Повторное нажатие бросает поднятый предмет.</p>
     <p><kbd>Esc</kbd> — пауза. Приёмы и пассивки выбранных бойцов указаны под ареной.</p>
   </dialog>
   <dialog id="online-lobby" class="selection online-lobby" aria-labelledby="online-title">

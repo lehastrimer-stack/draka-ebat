@@ -76,10 +76,10 @@ const effectTimes = {
   kick: .25, "air-kick": .28, "low-kick": .31,
 };
 const keysets = [
-  { codes: ["KeyA", "KeyD", "KeyW", "KeyS", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyR"], labels: ["A", "D", "W", "S", "F", "G", "H", "J", "R"] },
-  { codes: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyL", "KeyI", "KeyO", "KeyP", "KeyK"], labels: ["←", "→", "↑", "↓", "L", "I", "O", "P", "K"] },
+  { codes: ["KeyA", "KeyD", "KeyW", "KeyS", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyR", "KeyE"], labels: ["A", "D", "W", "S", "F", "G", "H", "J", "R", "E"] },
+  { codes: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyL", "KeyI", "KeyO", "KeyP", "KeyK", "KeyU"], labels: ["←", "→", "↑", "↓", "L", "I", "O", "P", "K", "U"] },
 ];
-const touchLabels = ["←", "→", "Прыжок", "Блок", "Рука", "Приём 1", "Приём 2", "Приём 3", "Нога"];
+const touchLabels = ["←", "→", "Прыжок", "Блок", "Рука", "Приём 1", "Приём 2", "Приём 3", "Нога", "Предмет"];
 const input = new Set();
 const pressed = new Set();
 const movementKeys = new Set(keysets.flatMap(({ codes }) => codes.slice(0, 2)));
@@ -165,12 +165,14 @@ function makeFighter(index, id = lineup[index]) {
     index, id, x: arenaWidth / 2 + (index ? 285 : -285), y: 0, vy: 0, vx: 0, face: index ? -1 : 1,
     life: 100, hurt: 0, stun: 0, poison: 0, buff: 0, flash: 0, line: "", lineTime: 0,
     guard: false, blockstun: 0, walking: 0, stride: 0, action: null, flight: null, slide: null, recovery: 0,
+    heldProp: null, propThrow: 0,
     passive: { used: false, timer: rand(5, 9), charge: 0, held: false }, cooldowns: [0, 0, 0], aiThink: .65, aiBlock: 0,
   };
 }
 
 function resetRound(arena = arenas[selectedArena]) {
   arenaWidth = baseArenaWidth * (arena.backdropScale ?? 1);
+  resetArenaProps(arena);
   team = [makeFighter(0), makeFighter(1)];
   resetRosterMoves();
   resetRoundEffects();
@@ -503,6 +505,7 @@ function humanInput(index, held = input, taps = pressed, dash = dashRequests) {
     block: held.has(block),
     attack: attacks.slice(0, 4).findIndex((key) => taps.has(key)),
     kick: taps.has(attacks[4]),
+    interact: taps.has(attacks[5]),
   };
 }
 
@@ -513,12 +516,14 @@ function botInput(actor, target, dt, allowedMoves) {
   let attack = -1;
   let jump = false;
   let kick = false;
+  let interact = false;
   if (actor.aiThink <= 0) {
     const options = fighters[actor.id].moves;
     const readyMoves = options.map((move, index) => ({ move, index }))
       .filter(({ move, index }) => (!allowedMoves || allowedMoves.has(move.kind)) && actor.cooldowns[index] <= 0 &&
         (move.kind === "beer" ? !actor.buff && distance > 170 : distance < attackRange(move, target) - 12));
     if (target.action && distance < 390 && Math.random() < .28) actor.aiBlock = .38;
+    else if (state === "fight" && (actor.heldProp ? distance < 745 : nearbyArenaProp(actor) && Math.random() < .28)) interact = true;
     else if (distance < attackRange(punch, target) - 18 && Math.random() < .48) {
       kick = Math.random() < .57;
       if (!kick) attack = 0;
@@ -527,11 +532,11 @@ function botInput(actor, target, dt, allowedMoves) {
     else jump = distance > 220 && Math.random() < .15;
     actor.aiThink = rand(.30, .65);
   }
-  return { walk: distance > 170 ? (target.x > actor.x ? 1 : -1) : 0, jump, block: actor.aiBlock > 0, attack, kick };
+  return { walk: distance > 170 ? (target.x > actor.x ? 1 : -1) : 0, jump, block: actor.aiBlock > 0, attack, kick, interact };
 }
 
 function updateFighter(actor, target, control, dt) {
-  for (const key of ["hurt", "stun", "buff", "flash", "lineTime", "blockstun", "recovery"]) actor[key] = Math.max(0, actor[key] - dt);
+  for (const key of ["hurt", "stun", "buff", "flash", "lineTime", "blockstun", "recovery", "propThrow"]) actor[key] = Math.max(0, actor[key] - dt);
   if (actor.poison > 0) {
     actor.life = Math.max(0, actor.life - Math.min(dt, actor.poison) * 3);
     actor.poison = Math.max(0, actor.poison - dt);
@@ -549,22 +554,23 @@ function updateFighter(actor, target, control, dt) {
   const free = !actor.action && !actor.hurt && !actor.stun && actor.life > 0;
   actor.guard = !actor.y && ((free && control.block) || actor.blockstun > 0);
   actor.walking = free && !actor.guard ? control.walk : 0;
+  const usedProp = control.interact && free && !actor.guard && !actor.y && !actor.vy && useArenaProp(actor, target);
   if (free && !actor.guard && !actor.y && !actor.vy && control.dash) {
     actor.vx = control.dash * 910;
     burst(actor.x - 25 * control.dash, ground - 5, "#cec1ad", 10, 106);
     tone(214, 87, .13, "triangle", .05);
   }
-  if (free && !actor.guard && control.jump && actor.y === 0) {
+  if (!usedProp && free && !actor.guard && control.jump && actor.y === 0) {
     actor.vy = 515;
     tone(112, 200, .12, "sine", .055);
   }
-  if (free && control.kick) {
+  if (!usedProp && free && control.kick) {
     const kick = actor.guard ? kicks.low : actor.y || actor.vy ? kicks.air : kicks.standing;
     actor.guard = false;
     startMove(actor, kick);
     actor.walking = 0;
     if (kick === kicks.air) actor.vx += actor.face * 290;
-  } else if (free && !actor.guard && control.attack >= 0) {
+  } else if (!usedProp && free && !actor.guard && control.attack >= 0) {
     const move = control.attack === 0 ? punch : fighters[actor.id].moves[control.attack - 1];
     if (startMove(actor, move, control.attack - 1)) actor.walking = 0;
   }
@@ -855,6 +861,9 @@ function drawFighter(actor) {
     } else if (actor.guard || (action && !action.fired && actor.id < 2)) {
       poseName = "block";
       frame = locomotion[actor.id].block;
+    } else if (actor.propThrow > 0) {
+      poseName = "punch";
+      frame = attackSprites[actor.id].punch;
     } else if ((actor.walking && !actor.y) || (actor.id >= 2 && actor.y > 0 && !actor.hurt)) {
       poseName = actor.y ? "walk-2" : walkCycle[Math.floor(actor.stride * walkCycle.length)];
       frame = locomotion[actor.id][poseName];
@@ -994,10 +1003,12 @@ function drawScene() {
   ctx.translate(-camera.x, -ground);
   drawArena(state === "demo" ? menuArenaOrder[menuArenaSlot] : selectedArena);
   ctx.translate(shakeX, shakeY);
+  if (state !== "demo") drawArenaProps();
   if (state === "demo") drawMenuBattle();
   else if (fatality) drawFatality();
   else {
     team.forEach(drawFighter);
+    team.forEach(drawHeldArenaProp);
     team.forEach(drawCharge);
     effects.forEach(drawEffect);
     drawRosterCombat();
@@ -1179,6 +1190,7 @@ function frame(timestamp) {
   pressed.clear();
   dashRequests.clear();
   drawScene();
+  updateArenaPropHint();
   animateMenuTitle(timestamp);
   updateGameMusic();
   requestAnimationFrame(frame);

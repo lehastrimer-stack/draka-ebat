@@ -282,7 +282,7 @@ function initMenu() {
   });
   const actions = [
     ["Ходьба", [0, 1]], ["Прыжок", [2]], ["Блок", [3]], ["Удар рукой", [4]],
-    ["Удар ногой", [8]], ["Три спецприёма", [5, 6, 7]],
+    ["Удар ногой", [8]], ["Три спецприёма", [5, 6, 7]], ["Предмет на арене", [9]],
   ];
   byId("controls-rows").innerHTML = actions.map(([name, slots]) => "<tr><th scope='row'>" + name + "</th>" +
     keysets.map(({ labels }) => "<td>" + slots.map((slot) => "<kbd>" + labels[slot] + "</kbd>").join(" ") + "</td>").join("") + "</tr>").join("");
