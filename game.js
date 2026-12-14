@@ -60,7 +60,7 @@ const fighters = [
     name: "Артём", asset: "artem-retro", role: "Трость и карбонара", color: "#efd38b", speed: 275, height: 287, hurtWidth: 55,
     moves: [
       { kind: "cane", name: "Удар тростью", desc: "Заряженный замах, отбрасывание и оглушение на 0,25 с", icon: "↗", range: 275, damage: 23, push: 505, stun: .25, wait: .58, duration: .89, cd: 4.5, color: "#f5cf7a" },
-      { kind: "one-c", name: "Звонок в 1С", desc: "Удар сверху даёт время на точный замах", icon: "1С", range: 690, damage: 14, push: 88, stun: .68, wait: .28, duration: .52, cd: 5.2, color: "#ff665b" },
+      { kind: "one-c", name: "Срочная доработка 1С", desc: "Бизнес звонит программисту 1С. Обновление падает сверху и оглушает под замах тростью", icon: "1С", range: 690, damage: 14, push: 88, stun: .68, wait: .28, duration: .52, cd: 5.2, color: "#ff665b" },
       { kind: "carbonara", name: "Карбонара", desc: "Съедает пасту и восстанавливает до 20 HP", icon: "▣", wait: .55, duration: .86, cd: 10, color: "#f1d49a" },
     ],
   },
@@ -101,10 +101,12 @@ const sprites = fighters.map(({ asset }) => {
   image.src = "assets/" + asset + ".png";
   return image;
 });
-const attackSprites = fighters.map(({ asset, moves }) => Object.fromEntries(
-  [punch, { kind: "punch-alt" }, airPunch, ...Object.values(kicks), ...moves].map(({ kind }) => {
+const attackSprites = fighters.map(({ asset, moves }, id) => Object.fromEntries(
+  [punch, { kind: "punch-alt" }, airPunch, ...Object.values(kicks), ...moves,
+    ...(id === 5 ? [{ kind: "cane-windup" }] : [])].map(({ kind }) => {
     const image = new Image();
-    image.src = "assets/" + asset + "-" + kind + ".png";
+    const newArt = kind === (id === 5 ? "punch" : "punch-alt");
+    image.src = "assets/" + asset + "-" + kind + ".png" + (newArt ? "?v=7" : "");
     return [kind, image];
   }),
 ));
@@ -131,12 +133,13 @@ const poseDetails = [
   { punch: [.43, 268, 68, 183], belly: [.48, 260, 87, 138], burger: [.48, 299, 64, 105], cream: [.48, 258, 47, 82],
     kick: [.32, 268, 70, 154], "air-kick": [.37, 240, 68, 43], "low-kick": [.30, 151, 59, 35],
     "walk-1": [.48, 279], "walk-2": [.48, 284], "walk-3": [.48, 279], block: [.48, 262] },
-  { punch: [.42, 274, 76, 195], cane: [.47, 285, 96, 188], "one-c": [.49, 286, 52, 228], carbonara: [.5, 283, 48, 215],
+  { punch: [.40, 274, 131, 190], "punch-alt": [.42, 274, 76, 195], cane: [.47, 285, 96, 188], "cane-windup": [.58, 309], "one-c": [.49, 286, 52, 228], carbonara: [.5, 283, 48, 215],
     kick: [.36, 272, 75, 156], "air-kick": [.37, 253, 67, 45], "low-kick": [.30, 151, 59, 34],
     "walk-1": [.5, 286], "walk-2": [.5, 287], "walk-3": [.5, 286], block: [.5, 266] },
 ];
 poseDetails.forEach((poses) => {
-  poses["punch-alt"] = poses.punch;
+  const [offset, height, handX, handY] = poses.punch;
+  poses["punch-alt"] ??= [offset, height, handX, handY + 16];
   poses["air-punch"] = [.41, poses.punch[1] * .83, 73, 82];
 });
 const walkCycle = ["walk-1", "walk-2", "walk-3", "walk-2"];
@@ -447,11 +450,11 @@ function cast(actor, target, action) {
   const { move, face } = action;
   if (castArtemMove(actor, target, action) || castRosterMove(actor, target, action)) return;
   const dist = Math.abs(target.x - actor.x);
-  const [, , emitterX, emitterY] = poseDetails[actor.id][move.kind];
+  const [, , emitterX, emitterY] = poseDetails[actor.id][action.alt ? "punch-alt" : move.kind];
   const x = actor.x + face * emitterX;
   const y = ground - actor.y - emitterY;
   const canHit = withinReach(actor, target, move, face);
-  playMove(move.kind);
+  playMove(actor.id === 5 && move.kind === "punch" && !action.alt ? "cane" : move.kind);
   if (move.kind === "beer") {
     actor.buff = 7;
     say(actor, "ПИВНОЙ БАФ");
@@ -899,7 +902,10 @@ function drawFighter(actor) {
   if (forced) {
     ({ name: poseName, image: frame } = forced);
   } else if (!down) {
-    if (action && action.elapsed >= action.move.wait * .30) {
+    if (action?.move.kind === "cane" && !action.fired) {
+      poseName = "cane-windup";
+      frame = attackSprites[actor.id][poseName];
+    } else if (action && action.elapsed >= action.move.wait * .30) {
       poseName = action.alt ? "punch-alt" : action.move.kind;
       frame = attackSprites[actor.id][poseName];
     } else if (actor.guard || (action && !action.fired && actor.id < 2)) {
@@ -1044,12 +1050,12 @@ function drawScene() {
   ctx.translate(-camera.x, -ground);
   drawArena(state === "demo" ? menuArenaOrder[menuArenaSlot] : selectedArena);
   ctx.translate(shakeX, shakeY);
-  if (state !== "demo") drawArenaProps();
+  if (arenaPropsEnabled && state !== "demo") drawArenaProps();
   if (state === "demo") drawMenuBattle();
   else if (fatality) drawFatality();
   else {
     team.forEach(drawFighter);
-    team.forEach(drawHeldArenaProp);
+    if (arenaPropsEnabled) team.forEach(drawHeldArenaProp);
     team.forEach(drawCharge);
     effects.forEach(drawEffect);
     drawRosterCombat();
@@ -1167,6 +1173,7 @@ keysets.forEach(({ codes }, side) => {
   movement.className = "touch-movement";
   attacks.className = "touch-attacks";
   touchLabels.forEach((label, index) => {
+    if (!arenaPropsEnabled && index === 9) return;
     const button = document.createElement("button");
     const code = codes[index];
     button.type = "button";

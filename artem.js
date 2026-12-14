@@ -3,6 +3,9 @@
 const artemFinisher = { rockets: [.96, 1.33, 1.71], tank: 3.02, bomb: 4.55, end: 5.68 };
 const artemLauncher = new Image();
 artemLauncher.src = "assets/artem-fatality.png";
+const artemTank = new Image();
+artemTank.src = "assets/artem-tank.png";
+const oneCScale = 2.45;
 
 function castArtemMove(actor, target, { move, face }) {
   if (move.kind === "carbonara") {
@@ -40,7 +43,8 @@ function drawOneC(x, y, t) {
   const descent = Math.min(1, t / .52);
   const impact = progress(t, .52, 1);
   ctx.save();
-  ctx.translate(x, y - (1 - descent ** 2) * 485);
+  ctx.translate(x, y - (1 - descent ** 2) * 720);
+  ctx.scale(oneCScale, oneCScale);
   ctx.globalAlpha = 1 - impact;
   if (impact) ctx.scale(1 + .21 * impact, 1 - .21 * impact);
   ctx.fillStyle = "#ffda5935";
@@ -70,11 +74,16 @@ function artemImpactTimes() {
 }
 
 function cueArtemFatality(crossed, { x, targetX }) {
-  for (const launch of [...artemFinisher.rockets, artemFinisher.tank]) {
+  for (const launch of artemFinisher.rockets) {
     if (crossed(launch)) {
       tone(535, 131, .18, "sawtooth", .10);
       burst(x + fatality.face * 94, ground - 184, "#ffee8a", 16, 235);
     }
+  }
+  if (crossed(artemFinisher.tank)) {
+    shake = Math.max(shake, 20);
+    tone(94, 29, .33, "triangle", .22);
+    noiseHit(.18, .16, 410);
   }
   if (crossed(3.43)) tone(77, 302, .86, "triangle", .075);
   artemImpactTimes().forEach((time, index) => {
@@ -90,22 +99,27 @@ function cueArtemFatality(crossed, { x, targetX }) {
   });
 }
 
-function drawArtemTank(x, face) {
-  ctx.save();
-  ctx.translate(x, ground);
-  ctx.scale(face, 1);
-  polygon("#272335", [-141, -6, -158, -26, -151, -61, 135, -61, 155, -33, 142, -6]);
-  ctx.fillStyle = "#524e61"; ctx.fillRect(-145, -46, 286, 27);
-  for (let i = 0; i < 10; i++) {
-    ctx.fillStyle = i % 2 ? "#817984" : "#b3a5a8";
-    ctx.fillRect(-132 + i * 28, -40, 19, 16);
-  }
-  polygon("#515b49", [-151, -53, -127, -88, 98, -88, 148, -71, 148, -53]);
-  polygon("#858452", [-102, -85, -55, -121, 51, -121, 91, -87]);
-  ctx.fillStyle = "#454535"; ctx.fillRect(40, -109, 145, 15);
-  ctx.fillStyle = "#a19a66"; ctx.fillRect(55, -109, 128, 5);
-  ctx.fillStyle = "#fff09a"; ctx.fillRect(125, -67, 13, 6);
-  ctx.restore();
+function drawArtemTank(t, face, targetX) {
+  if (!artemTank.complete || !artemTank.naturalWidth) return;
+  const fire = artemFinisher.tank;
+  const height = 275;
+  const width = height * artemTank.naturalWidth / artemTank.naturalHeight;
+  const edge = camera.x - face * viewWidth / (2 * camera.zoom);
+  const advance = smooth(progress(t, 2.06, fire - .10));
+  const withdraw = smooth(progress(t, fire + .32, 4.12));
+  const recoil = Math.max(0, 1 - (t - fire) / .16) * (t >= fire ? 25 : 0);
+  const x = edge - face * (width * .71 * (1 - advance + withdraw) + recoil);
+  paintFinisherSprite(artemTank, artemTank, { x, y: ground + 5, face, height, anchor: .36 });
+  const age = t - fire;
+  if (age < 0 || age > .17) return;
+  const muzzleX = x + face * width * .635;
+  const muzzleY = ground + 5 - height * .625;
+  const flash = 1 - age / .17;
+  glint(muzzleX, muzzleY, 102 * flash, "#ffb04e");
+  glint(muzzleX, muzzleY, 62 * flash, "#fff4bc");
+  const shotX = mix(muzzleX, targetX, age / .17);
+  const shotY = mix(muzzleY, ground - 100, age / .17);
+  polygon("#fff1a7", [shotX, shotY, shotX - face * 42, shotY - 7, shotX - face * 73, shotY, shotX - face * 42, shotY + 7]);
 }
 
 function drawArtemPlane(x, y, face) {
@@ -121,18 +135,14 @@ function drawArtemPlane(x, y, face) {
 
 function drawArtemFatality({ x, y, targetX }) {
   const { t, face } = fatality;
-  const { rockets, tank, bomb } = artemFinisher;
+  const { rockets, bomb } = artemFinisher;
   if (t <= 2.12) {
     const aiming = t >= .62;
     finisherShadow(x, 104);
     paintFinisherSprite(aiming ? artemLauncher : sprites[5], sprites[5], { x, y, face, height: 287, anchor: aiming ? .44 : .50 });
   }
-  if (t >= 2.05) {
-    const advance = smooth(progress(t, 2.05, tank));
-    const withdraw = progress(t, tank + .28, 4.15);
-    if (withdraw < 1) drawArtemTank(x - face * (550 * (1 - advance) + withdraw * 590), face);
-  }
-  for (const launch of [...rockets, tank]) {
+  if (t >= 2.06 && t < 4.12) drawArtemTank(t, face, targetX);
+  for (const launch of rockets) {
     const age = t - launch;
     if (age < 0 || age > .24) continue;
     const px = mix(x + face * 104, targetX, age / .24);

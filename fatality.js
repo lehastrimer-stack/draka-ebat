@@ -160,7 +160,7 @@ function updateFatality(dt) {
   if (t >= fatality.duration) finishFatality(true);
 }
 
-function paintFinisherSprite(image, fallback, { x, y, face, height, anchor = .5, stretch = 1, tall = 1, tilt = 0, alpha = 1 }) {
+function paintFinisherSprite(image, fallback, { x, y, face, height, anchor = .5, stretch = 1, tall = 1, tilt = 0, alpha = 1, pivot = 0 }) {
   const sprite = image?.complete && image.naturalWidth ? image : fallback;
   if (!sprite.complete || !sprite.naturalWidth || height < 1) return;
   const width = height * sprite.naturalWidth / sprite.naturalHeight;
@@ -168,7 +168,9 @@ function paintFinisherSprite(image, fallback, { x, y, face, height, anchor = .5,
   ctx.globalAlpha = alpha;
   ctx.translate(x, y);
   ctx.scale(face, 1);
+  if (pivot) ctx.translate(0, -height * pivot);
   ctx.rotate(tilt);
+  if (pivot) ctx.translate(0, height * pivot);
   ctx.scale(stretch, tall);
   ctx.drawImage(sprite, -width * anchor, -height, width, height);
   ctx.restore();

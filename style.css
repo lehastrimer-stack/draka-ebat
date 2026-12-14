@@ -137,6 +137,7 @@ kbd { display: inline-flex; min-width: 21px; justify-content: center; padding: 2
 .touch-attacks { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .touch-attacks button { grid-column: span 2; }
 .touch-attacks button:is(:nth-child(1), :nth-child(5), :nth-child(6)) { grid-row: 1; }
+.touch-attacks:not(:has(button:nth-child(6))) button:is(:first-child, :nth-child(5)) { grid-column: span 3; }
 .arena-item-hint { min-height: 1.65em; margin: 8px 0 0; color: var(--aqua, var(--muted)); font-size: 8px; }
 .touch button { touch-action: none; user-select: none; -webkit-user-select: none; min-height: 44px; padding: 3px; border-radius: 4px; line-height: 1.4; }
 @media (max-width: 720px) {

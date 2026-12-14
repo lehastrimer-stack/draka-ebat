@@ -3,7 +3,7 @@
 const victorySprites = ["bashik", "goshan", null, "abdullin", "igor"].map((name) => {
   if (!name) return null;
   const image = new Image();
-  image.src = "assets/victory-" + name + ".png";
+  image.src = "assets/victory-" + name + ".png" + (name === "abdullin" ? "?v=7" : "");
   return image;
 });
 const victoryLengths = [3, 3.25, 0, 3.15, 3.35, 3.2];
@@ -52,13 +52,15 @@ function drawVictory(layout) {
     paintFinisherSprite(locomotion[5][pose], sprites[5], { x: position, y: ground, face: -face, height: fighters[5].height });
     return;
   }
-  const jump = hero === 0 ? Math.max(0, Math.sin(Math.PI * (t % .81) / .81)) * 112 * (1 - progress(t, 2.55, 3)) : 0;
+  const bashikBounce = (t / .88) % 1;
+  const jump = hero === 0 ? Math.sin(Math.PI * bashikBounce) * 154 * (1 - progress(t, 2.64, 3)) : 0;
+  const flip = hero === 0 && t < 2.64 && !reduceMotion.matches ? smooth(progress(bashikBounce, .10, .90)) * Math.PI * 2 : 0;
   const pulse = hero === 0 ? Math.sin(t * 12) : Math.sin(t * (hero === 1 ? 13 : 10));
   const reaching = hero === 3 && t < .32;
   const height = hero === 3 ? 315 : hero === 0 ? 249 : fighters[hero].height;
   finisherShadow(x, 86 - jump * .25);
   paintFinisherSprite(reaching ? attackSprites[3].loot : victorySprites[hero], sprites[hero], {
-    x, y: ground - jump, face, height, tilt: pulse * (hero === 1 ? .052 : .032),
+    x, y: ground - jump, face, height, tilt: flip + pulse * (hero === 1 ? .052 : .032), pivot: hero === 0 ? .50 : 0,
     tall: 1 + .021 * pulse, stretch: 1 - .020 * pulse,
   });
   if (hero === 4) {

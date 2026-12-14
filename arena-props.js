@@ -12,10 +12,13 @@ const arenaPropTypes = {
   medkit: { name: "Аптечка", color: "#99e5b3", size: 26, action: "heal" },
 };
 const arenaPropPositions = [.16, .33, .46, .56, .81];
+const arenaPropsEnabled = false;
 let arenaProps = [];
 
 function resetArenaProps(arena) {
-  arenaProps = arena.props.map((kind, index) => ({ kind, x: arenaWidth * arenaPropPositions[index], availableAt: 0, usedAt: null }));
+  arenaProps = arenaPropsEnabled
+    ? arena.props.map((kind, index) => ({ kind, x: arenaWidth * arenaPropPositions[index], availableAt: 0, usedAt: null }))
+    : [];
 }
 
 function nearbyArenaProp(actor) {
@@ -34,6 +37,7 @@ function nearbyArenaProp(actor) {
 }
 
 function useArenaProp(actor, target) {
+  if (!arenaPropsEnabled) return false;
   if (actor.heldProp) {
     const kind = actor.heldProp;
     const { color, size, damage, speed, push } = arenaPropTypes[kind];
@@ -170,7 +174,7 @@ function drawHeldArenaProp(actor) {
 
 function updateArenaPropHint() {
   const hint = byId("arena-item-hint");
-  hint.hidden = state !== "fight";
+  hint.hidden = !arenaPropsEnabled || state !== "fight";
   if (hint.hidden) return;
   const lines = arenaPropPlayers().flatMap((actor) => {
     const near = nearbyArenaProp(actor);
