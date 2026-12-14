@@ -1,7 +1,8 @@
 "use strict";
 
 const onlineLobby = document.getElementById("online-lobby");
-const onlineCodePrefix = "DS1.";
+const onlineCodePrefix = "DS2.";
+const inviteField = "invite";
 const onlineRemote = { held: new Set(), pressed: new Set(), dash: new Set() };
 const onlineStates = new Set(["ready", "fight", "paused", "roundEnd", "matchEnd", "fatality", "slot"]);
 let onlineSession = null;
@@ -31,26 +32,35 @@ function onlineStatus(message) {
 
 function setOnlineStep(step) {
   onlineStep = step;
+  const drafting = step === "draft";
+  const localReady = drafting && onlineSession.fighter != null;
   byId("online-create").hidden = step !== "choice";
   byId("online-join").hidden = step !== "choice";
   byId("online-reset").hidden = step === "choice";
-  byId("online-arena-label").hidden = step === "offer-input" || onlineSession?.role === "guest";
-  byId("online-fighter").disabled = step !== "choice" && step !== "offer-input";
-  byId("online-arena").disabled = step !== "choice";
+  byId("online-options").hidden = !drafting;
+  byId("online-arena-label").hidden = onlineSession?.role !== "host";
+  byId("online-fighter").disabled = localReady;
+  byId("online-arena").disabled = localReady;
+  byId("online-ready").hidden = !drafting;
+  byId("online-ready").disabled = localReady;
+  byId("online-ready").textContent = localReady ? "Готово" : "Готов";
   const showOutput = step === "answer-input" || step === "answer-ready";
   byId("online-out-label").hidden = !showOutput;
   byId("online-copy").hidden = !showOutput;
+  byId("online-share").hidden = step !== "answer-input";
+  byId("online-link-label").hidden = true;
   byId("online-in-group").hidden = step !== "offer-input" && step !== "answer-input";
   byId("online-out-caption").textContent = step === "answer-ready" ? "Ответный код для друга" : "Код приглашения для друга";
   byId("online-in-caption").textContent = step === "answer-input" ? "Ответный код друга" : "Код приглашения друга";
   byId("online-apply").textContent = step === "answer-input" ? "Начать подключение" : "Получить ответный код";
 }
 
-function resetOnlineLobby(message = "Каждый выбирает своего бойца. Арену выбирает создатель боя.") {
+function resetOnlineLobby(message = "После подключения каждый выбирает своего бойца. Арену выбирает создатель боя.") {
   closeOnline();
   setOnlineStep("choice");
   byId("online-in").value = "";
   byId("online-out").value = "";
+  byId("online-link").value = "";
   onlineStatus(message);
 }
 
@@ -72,6 +82,7 @@ function encodeOnlineCode(description) {
 
 function readOnlineCode(value, type) {
   const code = value.replace(/\s/g, "");
+  if (code.startsWith("DS1.")) throw new Error("Это код старой версии. Обновите игру и создайте новое приглашение.");
   if (!code.startsWith(onlineCodePrefix) || code.length > 16000) throw new Error("Проверь код и вставь его целиком.");
   let description;
   try { description = JSON.parse(atob(code.slice(onlineCodePrefix.length))); } catch {
@@ -82,6 +93,34 @@ function readOnlineCode(value, type) {
     throw new Error(type === "offer" ? "Нужен код приглашения." : "Нужен ответный код друга.");
   }
   return { type, sdp: description.sdp };
+}
+
+function onlineInviteUrl(code) {
+  const url = new URL(location.protocol === "file:"
+    ? "https://lehastrimer-stack.github.io/draka-ebat/" : location.href);
+  url.search = "";
+  url.hash = new URLSearchParams({ [inviteField]: code }).toString();
+  return url.href;
+}
+
+function openOnlineInvite() {
+  const code = new URLSearchParams(location.hash.slice(1)).get(inviteField);
+  if (code == null || onlineSession) return;
+  resetOnlineLobby();
+  setOnlineStep("offer-input");
+  if (!onlineLobby.open) onlineLobby.showModal();
+  try {
+    readOnlineCode(code, "offer");
+    byId("online-in").value = code;
+    onlineStatus("Код приглашения уже вставлен. Нажми «Получить ответный код».");
+    byId("online-apply").focus();
+  } catch (error) {
+    onlineStatus(error.message);
+    byId("online-in").focus();
+  }
+  const url = new URL(location.href);
+  url.hash = "";
+  try { history.replaceState(history.state, "", url); } catch {}
 }
 
 function waitForOnlineCandidates(peer) {
@@ -106,12 +145,15 @@ function attachOnlineChannel(session, channel) {
     return;
   }
   session.channel = channel;
-  channel.addEventListener("open", () => {
+  const openDraft = () => {
     if (onlineSession !== session) return;
     clearTimeout(session.timeout);
-    onlineStatus("Соединение установлено. Начинаем бой…");
-    if (session.role === "guest") sendOnline({ type: "hello", fighter: session.fighter });
-  });
+    setOnlineStep("draft");
+    updateOnlineDraft(session);
+    byId("online-fighter").focus();
+  };
+  if (channel.readyState === "open") openDraft();
+  else channel.addEventListener("open", openDraft, { once: true });
   channel.addEventListener("message", ({ data }) => {
     if (onlineSession !== session || typeof data !== "string" || data.length > 64000) return;
     try { receiveOnline(session, JSON.parse(data)); } catch {
@@ -126,7 +168,7 @@ function createOnlineSession(role) {
   closeOnline();
   const peer = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }], iceCandidatePoolSize: 1 });
   const session = onlineSession = {
-    peer, role, fighter: Number(byId("online-fighter").value), arena: Number(byId("online-arena").value),
+    peer, role, fighter: null, remoteFighter: null, arena: null,
     active: false, lastSnapshot: -Infinity, sounds: [], timeout: null,
   };
   peer.addEventListener("datachannel", ({ channel }) => attachOnlineChannel(session, channel));
@@ -150,13 +192,41 @@ function createOnlineSession(role) {
 async function prepareOnlineCode(session, description) {
   await session.peer.setLocalDescription(description);
   await waitForOnlineCandidates(session.peer);
-  if (onlineSession !== session) return;
-  byId("online-out").value = encodeOnlineCode(session.peer.localDescription);
+  if (onlineSession !== session || session.channel?.readyState === "open") return;
+  const code = encodeOnlineCode(session.peer.localDescription);
+  byId("online-out").value = code;
   const host = session.role === "host";
+  if (host) byId("online-link").value = onlineInviteUrl(code);
   setOnlineStep(host ? "answer-input" : "answer-ready");
   onlineStatus(host
-    ? "Отправь код приглашения другу и вставь его ответный код."
+    ? "Отправь ссылку другу. Когда он пришлёт ответный код, вставь его здесь."
     : "Отправь ответный код создателю боя и дождись подключения.");
+}
+
+function updateOnlineDraft(session) {
+  const friend = session.remoteFighter == null ? "" : " Друг готов, его боец — " + fighters[session.remoteFighter].name + ".";
+  const arena = session.role === "guest" && session.arena != null ? " Арена — " + arenas[session.arena].name + "." : "";
+  const prompt = session.role === "host" ? "Выбери бойца и арену." : "Выбери своего бойца.";
+  onlineStatus((session.fighter == null ? prompt : "Ты готов. Ждём начала боя.") + friend + arena);
+}
+
+function startOnlineDraftMatch(session) {
+  if (session.role !== "host" || session.fighter == null || session.remoteFighter == null || session.active) return;
+  const picks = [session.fighter, session.remoteFighter];
+  sendOnline({ type: "match", picks, arena: session.arena });
+  enterOnlineMatch(session, picks, session.arena);
+}
+
+function confirmOnlineDraft() {
+  const session = onlineSession;
+  if (onlineStep !== "draft" || session?.channel?.readyState !== "open" || session.fighter != null) return;
+  wakeAudio();
+  session.fighter = Number(byId("online-fighter").value);
+  if (session.role === "host") session.arena = Number(byId("online-arena").value);
+  setOnlineStep("draft");
+  updateOnlineDraft(session);
+  sendOnline({ type: "draft-ready", fighter: session.fighter, arena: session.arena });
+  startOnlineDraftMatch(session);
 }
 
 function enterOnlineMatch(session, picks, arena) {
@@ -175,12 +245,19 @@ function enterOnlineMatch(session, picks, arena) {
 }
 
 function receiveOnline(session, message) {
+  if (message.type === "draft-ready" && !session.active && session.remoteFighter == null &&
+      Number.isInteger(message.fighter) && fighters[message.fighter]) {
+    if (session.role === "guest") {
+      if (!Number.isInteger(message.arena) || !arenas[message.arena]) return;
+      session.arena = message.arena;
+    }
+    session.remoteFighter = message.fighter;
+    if (onlineStep === "draft") updateOnlineDraft(session);
+    startOnlineDraftMatch(session);
+    return;
+  }
   if (session.role === "host") {
-    if (message.type === "hello" && !session.active && Number.isInteger(message.fighter) && fighters[message.fighter]) {
-      const picks = [session.fighter, message.fighter];
-      sendOnline({ type: "match", picks, arena: session.arena });
-      enterOnlineMatch(session, picks, session.arena);
-    } else if (session.active) {
+    if (session.active) {
       if (message.type === "keys-reset") resetOnlineInput();
       if (message.type === "key" && state === "fight") {
         const code = keysets[0].codes[message.slot];
@@ -201,8 +278,8 @@ function receiveOnline(session, message) {
   }
   if (message.type === "match" && !session.active &&
       Array.isArray(message.picks) && message.picks.length === 2 &&
-      message.picks.every((id) => Number.isInteger(id) && fighters[id]) &&
-      Number.isInteger(message.arena) && arenas[message.arena]) {
+      message.picks[0] === session.remoteFighter && message.picks[1] === session.fighter &&
+      message.arena === session.arena && session.fighter != null) {
     enterOnlineMatch(session, message.picks, message.arena);
   }
   if (message.type === "state" && session.active) applyOnlineSnapshot(message);
@@ -277,9 +354,11 @@ function initOnline() {
     if (!onlineSession?.active) closeOnline();
   });
   byId("online-reset").addEventListener("click", () => resetOnlineLobby());
+  byId("online-ready").addEventListener("click", confirmOnlineDraft);
+  window.addEventListener("hashchange", openOnlineInvite);
   byId("online-join").addEventListener("click", () => {
     setOnlineStep("offer-input");
-    onlineStatus("Вставь код приглашения от друга и выбери своего бойца.");
+    onlineStatus("Вставь код приглашения от друга.");
     byId("online-in").focus();
   });
   byId("online-create").addEventListener("click", async () => {
@@ -306,7 +385,7 @@ function initOnline() {
       await session.peer.setRemoteDescription(description);
       if (onlineSession !== session) return;
       if (join) await prepareOnlineCode(session, await session.peer.createAnswer());
-      else if (!session.active) {
+      else if (session.channel.readyState !== "open") {
         session.timeout = setTimeout(() => onlineDisconnected(session, "Подключение не ответило. Проверьте коды или попробуйте другую сеть."), 25000);
       }
     } catch (error) {
@@ -327,4 +406,17 @@ function initOnline() {
       onlineStatus("Код выделен. Скопируй его через меню телефона или Ctrl+C.");
     }
   });
+  byId("online-share").addEventListener("click", async () => {
+    const field = byId("online-link");
+    try {
+      await navigator.clipboard.writeText(field.value);
+      onlineStatus("Ссылка скопирована. Отправь её другу.");
+    } catch {
+      byId("online-link-label").hidden = false;
+      field.focus();
+      field.select();
+      onlineStatus("Ссылка выделена. Скопируй её через меню телефона или Ctrl+C.");
+    }
+  });
+  openOnlineInvite();
 }

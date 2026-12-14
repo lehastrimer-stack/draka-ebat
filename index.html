@@ -16,7 +16,7 @@
   <script defer src="menu-beats.js"></script>
   <script defer src="music.js"></script>
   <script defer src="menu.js"></script>
-  <script defer src="online.js"></script>
+  <script defer src="online.js?v=2"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -124,13 +124,14 @@
       <h2 id="online-title">ОНЛАЙН НА ДВОИХ</h2>
       <form method="dialog"><button class="selection-close" aria-label="Закрыть онлайн">×</button></form>
     </header>
-    <div class="online-options">
+    <div class="online-options" id="online-options" hidden>
       <label>Твой боец <select id="online-fighter"></select></label>
       <label id="online-arena-label">Арена <select id="online-arena"></select></label>
     </div>
     <div class="online-actions">
       <button type="button" class="cta" id="online-create">Создать бой</button>
       <button type="button" class="pause-exit" id="online-join">Войти по коду</button>
+      <button type="button" class="cta" id="online-ready" hidden>Готов</button>
       <button type="button" class="pause-exit" id="online-reset" hidden>Начать заново</button>
     </div>
     <p id="online-status" role="status">Каждый выбирает своего бойца. Арену выбирает создатель боя.</p>
@@ -138,7 +139,13 @@
       <span id="online-out-caption">Код для друга</span>
       <textarea id="online-out" rows="3" readonly spellcheck="false"></textarea>
     </label>
-    <button type="button" class="pause-exit" id="online-copy" hidden>Скопировать код</button>
+    <div class="online-actions">
+      <button type="button" class="cta" id="online-share" hidden>Скопировать ссылку</button>
+      <button type="button" class="pause-exit" id="online-copy" hidden>Скопировать код</button>
+    </div>
+    <label class="online-code" id="online-link-label" hidden>Ссылка для друга
+      <input id="online-link" type="url" readonly>
+    </label>
     <div id="online-in-group" hidden>
       <label class="online-code"><span id="online-in-caption">Код от друга</span>
         <textarea id="online-in" rows="3" maxlength="16000" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>

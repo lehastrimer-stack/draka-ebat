@@ -271,7 +271,7 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
 .online-options, .online-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .online-options label, .online-code { display: grid; gap: 5px; }
 .online-options label { flex: 1 1 170px; }
-.online-lobby select, .online-lobby textarea {
+.online-lobby select, .online-lobby textarea, .online-lobby input {
   width: 100%; padding: 8px; color: var(--paper); background: #160e24;
   border: 1px solid #77516e; border-radius: 4px; font-size: 16px;
 }
