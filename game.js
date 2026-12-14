@@ -115,7 +115,7 @@ const attackSprites = fighters.map(({ asset, moves }, id) => Object.fromEntries(
   [punch, { kind: "punch-alt" }, airPunch, ...Object.values(kicks), ...moves,
     ...(id === 5 ? [{ kind: "cane-windup" }] : [])].map(({ kind }) => {
     const image = new Image();
-    const revision = { punch: id === 5 ? "?v=7" : "?v=8", "punch-alt": "?v=8", "beat-salad": "?v=11" }[kind] ?? "";
+    const revision = { punch: id === 5 ? "?v=7" : "?v=8", "punch-alt": "?v=8", "beat-salad": "?v=12" }[kind] ?? "";
     image.src = "assets/" + asset + "-" + kind + ".png" + revision;
     return [kind, image];
   }),
@@ -146,7 +146,7 @@ const poseDetails = [
   { punch: [.40, 274, 131, 190], "punch-alt": [.42, 274, 76, 195], cane: [.47, 285, 96, 188], "cane-windup": [.58, 309], "one-c": [.49, 286, 52, 228], carbonara: [.5, 283, 48, 215],
     kick: [.36, 272, 75, 156], "air-kick": [.37, 253, 67, 45], "low-kick": [.30, 151, 59, 34],
     "walk-1": [.5, 286], "walk-2": [.5, 287], "walk-3": [.5, 286], block: [.5, 266] },
-  { punch: [.43, 278, 77, 208], "beat-salad": [.25, 289], beryl: [.36, 178], bigerek: [.50, 292],
+  { punch: [.43, 278, 77, 208], "beat-salad": [.37, 289], beryl: [.36, 178], bigerek: [.50, 292],
     kick: [.38, 269, 76, 176], "air-kick": [.39, 242, 70, 53], "low-kick": [.35, 162, 68, 34],
     "walk-1": [.5, 292], "walk-2": [.5, 293], "walk-3": [.5, 292], block: [.5, 244] },
 ];
