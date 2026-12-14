@@ -19,6 +19,7 @@ const lootItems = [
 let grapple;
 let projectiles;
 let floorScuffs;
+const projectileGravity = 405;
 
 function resetRosterMoves() {
   grapple = null;
@@ -223,7 +224,7 @@ function updateProjectiles(dt) {
     const oldX = previous <= shot.delay ? shot.startX ?? shot.x : shot.x;
     shot.x += shot.face * shot.speed * delta;
     shot.y += shot.vy * delta;
-    if (shot.item || shot.arc) shot.vy += 405 * delta;
+    if (shot.item || shot.arc) shot.vy += projectileGravity * delta;
     const { target } = shot;
     const def = fighters[target.id];
     const feet = ground - target.y;

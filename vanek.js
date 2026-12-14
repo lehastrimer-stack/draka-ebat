@@ -41,7 +41,13 @@ function castVanekMove(actor, target, { move, face }) {
     return true;
   }
   if (move.kind === "nemiroff") {
-    add({ speed: 900, radius: 24, vy: -190, arc: true });
+    const distance = clamp((target.x - actor.x) * face, 36, move.range);
+    const launchOffset = Math.min(42, distance * .35);
+    const travel = clamp((distance - launchOffset) / 900, .25, .75);
+    const center = ground - target.y - fighters[target.id].height * (target.guard ? .54 : .65);
+    const vy = (center - y) / travel - projectileGravity * travel / 2;
+    add({ x: actor.x + face * launchOffset, speed: (distance - launchOffset) / travel,
+      radius: 24, vy, arc: true, life: travel + .04 });
     say(actor, "ЛОВИ НЕМИРОФФ!");
     tone(300, 120, .22, "triangle", .12);
     return true;

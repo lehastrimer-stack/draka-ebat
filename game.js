@@ -125,8 +125,9 @@ const lastDirectionTap = new Map();
 const dashRequests = new Set();
 const touchPointers = new Map();
 function fighterImagePath(asset, pose = "", revision = "") {
-  const artRevision = { "alexnet-retro": "?v=23", "vanek-retro": "?v=24" }[asset] ?? revision;
-  return "assets/" + asset + (pose ? "-" + pose : "") + ".png" + artRevision;
+  const fighterArtRevision = { "alexnet-retro": "?v=23", "vanek-retro": "?v=24" }[asset] ?? revision;
+  const updatedPose = asset === "vanek-retro" && (pose.startsWith("walk-") || pose === "air-punch");
+  return "assets/" + asset + (pose ? "-" + pose : "") + ".png" + (updatedPose ? "?v=25" : fighterArtRevision);
 }
 
 const sprites = fighters.map(({ asset }) => {
@@ -177,13 +178,13 @@ const poseDetails = [
     "walk-1": [.5, 245], "walk-2": [.5, 245], "walk-3": [.5, 245], block: [.5, 236] },
   { punch: [.333, 318, 90, 242], "punch-alt": [.351, 318, 82, 240], milk: [.481, 318, 14, 220], nemiroff: [.394, 318, 66, 283], words: [.371, 318, 30, 275],
     kick: [.394, 318, 90, 189], "air-kick": [.359, 318, 94, 111], "low-kick": [.37, 240, 103, 19],
-    "walk-1": [.477, 320], "walk-2": [.319, 324], "walk-3": [.418, 320], block: [.482, 310] },
+    "walk-1": [.45, 320], "walk-2": [.55, 324], "walk-3": [.47, 320], block: [.482, 310] },
 ];
 poseDetails.forEach((poses) => {
   poses["punch-alt"] ??= poses.punch;
   poses["air-punch"] = [.41, poses.punch[1] * .83, 73, 82];
 });
-poseDetails[8]["air-punch"] = [.254, 318, 86, 222];
+poseDetails[8]["air-punch"] = [.36, 265, 81, 95];
 // Кадры нарисованы в разном масштабе: без поправки боец заметно растёт или
 // сжимается при смене позы. Множитель подгоняет кадр под размер стойки;
 // точка вылета удара масштабируется вместе с картинкой.
@@ -683,7 +684,7 @@ function updateFighter(actor, target, control, dt) {
   const usedProp = control.interact && free && !actor.guard && !actor.y && !actor.vy && useArenaProp(actor, target);
   if (free && !actor.guard && !actor.y && !actor.vy && control.dash) {
     actor.vx = control.dash * 910;
-    burst(actor.x - 25 * control.dash, ground - 5, "#cec1ad", 10, 106);
+    spawnDashEffect(actor, control.dash);
     tone(214, 87, .13, "triangle", .05);
   }
   if (!usedProp && free && !actor.guard && control.jump && actor.y === 0) {
@@ -826,6 +827,10 @@ function drawChain(length, rise, color) {
 }
 
 function drawEffect(effect) {
+  if (effect.kind === "dash-style") {
+    drawDashEffect(effect);
+    return;
+  }
   if (drawLekhaEffect(effect)) return;
   const { kind, x, y, face, reach, color, duration, life, tether } = effect;
   const t = 1 - life / duration;
