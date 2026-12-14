@@ -337,6 +337,18 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
 .pick-option:not(:disabled):hover { border-color: var(--pick-accent); }
 .pick-option:disabled:not([aria-pressed="true"]) { opacity: .63; }
 .pick-option:focus-visible, .pick-side:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+.pick-taunt {
+  margin: 6px 0 0;
+  min-height: 28px;
+  padding: 5px 8px;
+  border-left: 2px solid var(--taunt-accent, transparent);
+  background: #160c23;
+  color: #ffecfa;
+  font-size: clamp(7px, 1.1vw, 10px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.pick-taunt:empty { background: transparent; border-color: transparent; }
 .controls-dialog { max-width: 570px; }
 .controls-dialog p { font-size: 8px; color: #dbc5df; }
 .controls-table { border-collapse: collapse; width: 100%; margin-top: 15px; font-size: 8px; }

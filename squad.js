@@ -233,7 +233,6 @@ function updateSquad(dt) {
   callTime = Math.max(0, callTime - dt);
   if (callTime === 0 && ui["fight-call"].textContent) ui["fight-call"].textContent = "";
   time = Math.max(0, time - dt);
-  const before = team.map(({ life }) => life);
   if (grapple) {
     grapple.target.lane = grapple.actor.lane;
     updateGrapple(dt);
@@ -274,12 +273,6 @@ function updateSquad(dt) {
     updateArtemStrikes(dt);
     updateLekhaFields(dt);
   }
-  // Боты на этапах лестницы крепче: урон по ним делится на множитель HP.
-  team.forEach((actor, index) => {
-    if (actor.toughness > 1 && actor.life < before[index]) {
-      actor.life = before[index] - (before[index] - actor.life) / actor.toughness;
-    }
-  });
   for (const item of effects) item.lane ??= nearestLane(item.x);
   for (const item of particles) item.lane ??= nearestLane(item.x);
   for (const shot of projectiles) shot.lane ??= shot.target?.lane ?? nearestLane(shot.x);

@@ -2,6 +2,76 @@
 
 const selection = document.getElementById("selection");
 
+const fighterTaunts = [
+  { lines: ["Я тебя сдую. Вообще без рук!", "Чик-чирик, чемпион уже тут."], notes: [960, 1480, 1110], wave: "triangle" },
+  { lines: ["Пиво поставил. Держи хук!", "У тебя шансы как у меня в слоте."], notes: [196, 146, 174], wave: "sawtooth" },
+  { lines: ["Такси ждёт. У тебя один куплет.", "Руки вверх, бит пошёл!"], notes: [262, 196, 311, 233], wave: "square" },
+  { lines: ["В рюкзаке для тебя кое-что есть.", "Обнимемся? Ты уже пожалеешь."], notes: [325, 487, 410], wave: "triangle" },
+  { lines: ["Бургер доем и разберёмся.", "Алёна, подержи мою сметану!"], notes: [158, 234, 176], wave: "triangle" },
+  { lines: ["Тебя в 1С уже списали.", "Удар тростью входит в смету."], notes: [455, 607, 481], wave: "square" },
+  { lines: ["Сейчас басом сдует. Держись!", "Не стой перед синтом, гений."], notes: [104, 132, 95, 173], wave: "triangle" },
+  { lines: ["Э-э… отойди с дороги!", "Кх… колёса не трогай."], notes: [410, 188, 284], wave: "sawtooth" },
+  { lines: ["Эмульсия! Чё, сложно?", "Молочка хочешь, умник?"], notes: [396, 528, 668, 447], wave: "square" },
+];
+
+function bindFighterTaunts(roster) {
+  const dialog = roster.closest("dialog");
+  const bubble = document.createElement("p");
+  bubble.className = "pick-taunt";
+  bubble.setAttribute("role", "status");
+  roster.after(bubble);
+  let current;
+  let delay;
+  let dismiss;
+  const turns = fighterTaunts.map(() => 0);
+
+  function clear() {
+    clearTimeout(delay);
+    clearTimeout(dismiss);
+    current = null;
+    bubble.textContent = "";
+  }
+
+  function hover(button) {
+    if (!button || button.disabled || button === current) return;
+    clear();
+    current = button;
+    delay = setTimeout(() => {
+      if (!dialog?.open || document.hidden || button.disabled || !roster.getClientRects().length) {
+        clear();
+        return;
+      }
+      const id = Array.prototype.indexOf.call(roster.children, button);
+      const { lines, notes, wave } = fighterTaunts[id];
+      const line = lines[turns[id]++ % lines.length];
+      bubble.style.setProperty("--taunt-accent", fighters[id].color);
+      bubble.textContent = fighters[id].name + " · «" + line + "»";
+      notes.forEach((note, i) => playTone(note, note * .78, .09, wave, .045, i * .092));
+      dismiss = setTimeout(() => { bubble.textContent = ""; }, 2450);
+    }, 1000);
+  }
+
+  const buttonAt = (event) => event.target.closest(".pick-fighter");
+  roster.addEventListener("pointerover", (event) => {
+    if (event.pointerType !== "touch") hover(buttonAt(event));
+  });
+  roster.addEventListener("pointerout", (event) => {
+    if (event.pointerType !== "touch" && current && !current.contains(event.relatedTarget) && buttonAt(event) === current) clear();
+  });
+  roster.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "touch") hover(buttonAt(event));
+  });
+  roster.addEventListener("pointercancel", clear);
+  roster.addEventListener("focusin", (event) => {
+    const button = buttonAt(event);
+    if (button?.matches(":focus-visible")) hover(button);
+  });
+  roster.addEventListener("focusout", (event) => { if (buttonAt(event) === current) clear(); });
+  roster.addEventListener("click", (event) => hover(buttonAt(event)));
+  dialog?.addEventListener("close", clear);
+  return clear;
+}
+
 function makeMatchPicker(root, { onFighter, onArena, onSide }) {
   root.innerHTML = `
     <div class="pick-preview">
@@ -58,6 +128,7 @@ function makeMatchPicker(root, { onFighter, onArena, onSide }) {
   });
   const cards = makeOptions(fighters, roster, "pick-fighter", onFighter);
   const maps = makeOptions(arenas, arenaPicker, "pick-map", onArena);
+  const clearTaunt = bindFighterTaunts(roster);
 
   let preview;
   function drawWindowPreview() {
@@ -84,6 +155,7 @@ function makeMatchPicker(root, { onFighter, onArena, onSide }) {
     drawWindowPreview();
     arenaName.textContent = arena.name;
     arenaSection.hidden = !canPickArena;
+    if (locked) clearTaunt();
     sides.forEach((side, index) => {
       const fighter = fighters[picks[index]];
       side.style.setProperty("--pick-accent", fighter?.color ?? "#c4a4dc");
@@ -151,6 +223,7 @@ function initSelection() {
   }
 
   function open(requestedMode = squad?.kind ?? mode) {
+    wakeAudio();
     draft = [...lineup];
     draftMode = requestedMode;
     draftArena = selectedArena;

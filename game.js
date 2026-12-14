@@ -461,7 +461,11 @@ function tone(from, to, length, type = "sine", volume = .08, delay = 0) {
   if (onlineSession?.role === "host" && onlineSession.active && onlineSession.sounds.length < 24) {
     onlineSession.sounds.push([from, to, length, type, volume, delay]);
   }
-  if (screenView !== "game" || !enabledSound || !audio || audio.state !== "running") return;
+  if (screenView === "game") playTone(from, to, length, type, volume, delay);
+}
+
+function playTone(from, to, length, type, volume, delay) {
+  if (!enabledSound || !audio || audio.state !== "running") return;
   const start = audio.currentTime + delay;
   const osc = audio.createOscillator();
   const gain = audio.createGain();
@@ -580,10 +584,15 @@ function withinReach(actor, target, move, face) {
   return Math.abs(actor.y - target.y) < (move.kind === "punch" ? 111 : 125);
 }
 
+function damageFighter(target, amount) {
+  const damage = amount / (target.toughness ?? 1);
+  target.life = clamp(target.life - damage, 0, 100);
+  return damage;
+}
+
 function applyHit(actor, target, move, face, push = move.push) {
   const blocked = target.guard && target.face === -face;
-  const damage = move.damage * (actor.buff ? 1.4 : 1) * (blocked ? .20 : 1);
-  target.life = clamp(target.life - damage, 0, 100);
+  const damage = damageFighter(target, move.damage * (actor.buff ? 1.4 : 1) * (blocked ? .20 : 1));
   target.hurt = blocked ? .12 : move.kind === "hook" || move.kind === "low-kick" ? .40 : .23;
   target.blockstun = blocked ? target.hurt : 0;
   target.flash = .16;
@@ -664,7 +673,7 @@ function faceOpponent(actor, target) {
 function updateFighter(actor, target, control, dt) {
   for (const key of ["hurt", "stun", "buff", "flash", "lineTime", "blockstun", "recovery", "propThrow"]) actor[key] = Math.max(0, actor[key] - dt);
   if (actor.poison > 0) {
-    actor.life = Math.max(0, actor.life - Math.min(dt, actor.poison) * 3);
+    damageFighter(actor, Math.min(dt, actor.poison) * 3);
     actor.poison = Math.max(0, actor.poison - dt);
   }
   actor.cooldowns = actor.cooldowns.map((value) => Math.max(0, value - dt));

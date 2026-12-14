@@ -466,10 +466,11 @@ function initSquadOnline() {
     button.type = "button";
     button.className = "pick-option pick-fighter";
     button.style.setProperty("--pick-accent", color);
-    button.innerHTML = '<img alt="" src="assets/' + asset + '-portrait.png"><span>' + name + "</span>";
+    button.innerHTML = '<img alt="" src="' + fighterImagePath(asset, "portrait") + '"><span>' + name + "</span>";
     button.addEventListener("click", () => pickSquadFighter(id));
     roster.append(button);
   });
+  bindFighterTaunts(roster);
   const arena = byId("squad-arena");
   arena.innerHTML = arenas.map(({ name }, index) => '<option value="' + index + '">' + name + "</option>").join("");
   arena.addEventListener("change", () => {

@@ -22,22 +22,24 @@ function spawnDashEffect(actor, direction) {
 function drawDashEffect({ id, x, y, face, duration, life }) {
   const { palette, glyph } = dashArt[id];
   const age = 1 - life / duration;
+  const fighterHeight = fighters[id].height;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(face, 1);
-  for (let i = 0; i < 4; i++) {
-    const tail = -23 - 28 * i - age * 65;
-    const height = -6 - i % 2 * 11;
-    ctx.globalAlpha = (1 - age) * (.79 - .1 * i);
+  for (let i = 0; i < 5; i++) {
+    const tail = -19 - 22 * i - age * 65;
+    const height = -6 - fighterHeight * i * .184;
+    ctx.globalAlpha = (1 - age) * (.78 - .09 * i);
     polygon(i % 2 ? palette.c : palette.a, [tail - 32, height, tail + 46 + age * 40, height - 4,
       tail + 25, height + 3, tail - 6, height + 5]);
     ctx.fillStyle = palette.b;
     ctx.fillRect(tail + 8, height - 7, 17 + i * 5, 2);
   }
-  for (let i = 0; i < 3; i++) {
-    ctx.globalAlpha = (1 - age) * (.91 - .13 * i);
+  for (let i = 0; i < 5; i++) {
+    ctx.globalAlpha = (1 - age) * (.91 - .084 * i);
     const lift = age * (17 + i * 9);
-    pixelGlyph(glyph, palette, 8 - i * 34 - age * 43, -30 - i * 13 - lift, 3.2 - i * .48);
+    const height = -24 - fighterHeight * i * .169 - lift;
+    pixelGlyph(glyph, palette, 8 - i * 24 - age * 43, height, 3.2 - i * .3);
   }
   ctx.restore();
 }

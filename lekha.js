@@ -43,7 +43,7 @@ function insideLekhaCloud(actor) {
 
 function updateLekhaFields(dt) {
   for (const actor of team) {
-    if (actor.life > 0 && insideLekhaCloud(actor)) actor.life = Math.max(0, actor.life - 1.65 * dt);
+    if (actor.life > 0 && insideLekhaCloud(actor)) damageFighter(actor, 1.65 * dt);
   }
   for (const field of effects) {
     if (field.kind !== "beat-salad") continue;
