@@ -10,7 +10,7 @@ const duoFinishFrames = {
   miniDrink: [602, 522, 259, 490, 114],
   slap: [989, 529, 477, 481, 191],
 };
-const duoFinish = { throw: .86, bite: 1.35, clean: 3.47, run: 3.82, end: 4.65, slap: 3.12, soloEnd: 4.45 };
+const duoFinish = { throw: .86, bite: 1.35, clean: 3.47, run: 3.82, land: 4.43, end: 4.65, slap: 3.12, soloEnd: 4.45 };
 
 function duoFinishLayout(x, y, targetX, targetY) {
   if (fatality.solo) {
@@ -32,6 +32,10 @@ function cueDuoFinish(crossed, { targetX }) {
       burst(targetX, ground - height * .86, "#690e26", 35, 430);
     }
     return;
+  }
+  if (crossed(duoFinish.land)) {
+    noiseHit(.12, .10, 1850);
+    tone(235, 88, .09, "triangle", .08);
   }
   if (crossed(duoFinish.throw)) arcadeVocal([456, 712, 1040, 866], .075);
   for (let i = 0; i < 12; i++) {
@@ -66,6 +70,10 @@ function drawDuoVictim({ targetX, targetY }) {
   const top = targetY - height;
   const neck = loser === 9 ? .48 : loser === 7 ? .34 : .29;
   const cut = hit ? top + height * neck : top + height * eaten;
+  if (eaten === 1) {
+    drawSkeleton(targetX, height, 1, progress(t, duoFinish.run, duoFinish.land));
+    return;
+  }
   if (eaten > 0) {
     ctx.save();
     ctx.beginPath();
@@ -74,7 +82,6 @@ function drawDuoVictim({ targetX, targetY }) {
     drawSkeleton(targetX, height, 1, 0);
     ctx.restore();
   }
-  if (eaten === 1) return;
   finisherShadow(targetX, 83);
   ctx.save();
   ctx.translate(targetX, targetY);
