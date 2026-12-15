@@ -316,7 +316,7 @@ kbd { font-size: 8px; border-color: #69475f; background: #2b1d3b; }
 }
 .pick-roster, .pick-arenas { display: grid; gap: 6px; }
 .pick-roster { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.pick-arenas { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pick-arenas { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .pick-option {
   --pick-accent: var(--aqua);
   display: grid; align-content: start; gap: 4px; min-width: 0; padding: 4px;

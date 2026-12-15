@@ -141,6 +141,7 @@ const attackSprites = fighters.map(({ asset, moves }, id) => Object.fromEntries(
   [punch, { kind: "punch-alt" }, airPunch, ...Object.values(kicks), ...moves,
     ...(id === 5 ? [{ kind: "cane-windup" }] : [])].map(({ kind }) => {
     if (asset === duoFighter.asset) return [kind, duoSheet];
+    if (kind === "wind") return [kind, windSprites[1]];
     const image = new Image();
     const revision = { punch: id === 5 ? "?v=7" : "?v=8", "punch-alt": "?v=8", "beat-salad": "?v=13" }[kind] ?? "";
     image.src = fighterImagePath(asset, kind, revision);
@@ -156,7 +157,7 @@ const locomotion = fighters.map(({ asset }) => Object.fromEntries(
   }),
 ));
 const poseDetails = [
-  { punch: [.45, 267, 55, 217], wind: [.42, 259, 108, 183], chirp: [.41, 315, 78, 253], joke: [.45, 314, 35, 249],
+  { punch: [.45, 267, 55, 217], "wind-inhale": [.5, 289, 55, 240], wind: [.42, 266, 151, 209], chirp: [.41, 315, 78, 253], joke: [.45, 314, 35, 249],
     kick: [.36, 290, 76, 184], "air-kick": [.35, 260, 74, 43], "low-kick": [.29, 153, 64, 32],
     "walk-1": [.5, 302], "walk-2": [.5, 308], "walk-3": [.5, 302], block: [.5, 263] },
   { punch: [.45, 269, 62, 208], hook: [.45, 269, 116, 182], beer: [.47, 306, 0, 226], burp: [.54, 267, 98, 188],
@@ -195,7 +196,7 @@ poseDetails[8]["air-punch"] = [.36, 265, 81, 95];
 // сжимается при смене позы. Множитель подгоняет кадр под размер стойки;
 // точка вылета удара масштабируется вместе с картинкой.
 const poseScaleFixes = [
-  { block: .95, chirp: .88, joke: .88, wind: .87, "air-kick": .92, "air-punch": .92 },
+  { block: .95, chirp: .88, joke: .88, "air-kick": .92, "air-punch": .92 },
   { punch: 1.15, "punch-alt": 1.15, kick: 1.12, beer: .95, block: 1.05 },
   { punch: 1.12, "punch-alt": 1.12, kick: 1.1, slam: .88, rap: .9, throw: .88 },
   { punch: 1.15, "punch-alt": 1.15, kick: 1.12, pounce: 1.08, block: .96 },
@@ -256,7 +257,7 @@ function makeFighter(index, id = lineup[index]) {
     ...(id === 9 ? { dimasHits: 0 } : {}),
     index, id, x: arenaWidth / 2 + (index ? 285 : -285), y: 0, vy: 0, vx: 0, face: index ? -1 : 1,
     life: 100, stamina: 100, staminaDelay: 0, staminaWarning: 0, hurt: 0, stun: 0, poison: 0, buff: 0, flash: 0, line: "", lineTime: 0,
-    guard: false, blockstun: 0, walking: 0, stride: 0, action: null, flight: null, slide: null, recovery: 0,
+    guard: false, blockstun: 0, walking: 0, stride: 0, landing: 0, action: null, flight: null, slide: null, recovery: 0,
     heldProp: null, propThrow: 0, punchHand: 0,
     passive: { used: false, timer: rand(5, 9), charge: 0, held: false }, cooldowns: [0, 0, 0], aiThink: .65, aiBlock: 0,
   };
@@ -728,6 +729,7 @@ function faceOpponent(actor, target) {
 }
 
 function updateFighter(actor, target, control, dt) {
+  actor.landing = Math.max(0, actor.landing - dt);
   recoverStamina(actor, dt);
   for (const key of ["hurt", "stun", "buff", "flash", "lineTime", "blockstun", "recovery", "propThrow"]) actor[key] = Math.max(0, actor[key] - dt);
   if (actor.poison > 0) {
@@ -785,6 +787,7 @@ function updateFighter(actor, target, control, dt) {
     actor.vy -= 1470 * dt;
     if (actor.y === 0 && actor.vy < 0) {
       actor.vy = 0;
+      actor.landing = landingDuration;
       burst(actor.x, ground, "#af9b80", 6, 65);
     }
   }
@@ -915,21 +918,27 @@ function drawEffect(effect) {
   ctx.scale(face, 1);
   ctx.globalAlpha = fade;
   switch (kind) {
-    case "wind":
-      for (let i = 0; i < 5; i++) {
-        const head = reach * (.36 + t * .64) - 25 * i;
-        const tail = head - reach * (.33 + i * .08);
-        const offset = (i - 2) * (20 + 11 * t);
-        polygon("#13797e", [tail, offset + 13, tail + 65, offset - 14, head - 34, offset - 21, head, offset - 3,
-          head - 14, offset + 17, head - 77, offset + 32, head - 47, offset + 8, tail + 49, offset]);
-        polygon(i % 2 ? "#bdfff7" : color, [tail + 6, offset + 7, tail + 99, offset - 14, head - 34, offset - 23,
-          head, offset - 4, head - 15, offset + 10, head - 42, offset - 9, tail + 111, offset - 5]);
+    case "wind": {
+      const { wait, duration: end } = fighters[0].moves[0];
+      const tail = reach * progress(t * duration, end - wait, duration);
+      const head = reach * (.35 + .65 * Math.min(1, t * 3));
+      for (let i = -2; i <= 2; i++) {
+        const slope = .09 + i * .105 + .025 * Math.sin(24 * t + i);
+        const tip = head * (1 - .06 * Math.abs(i));
+        if (tail >= tip) continue;
+        const y = slope * tip;
+        const start = slope * tail;
+        const width = 4 + tip * .04;
+        polygon(i === 0 ? "#efffff" : i % 2 ? color : "#9afafc",
+          [tail, start - 3, tip * .85, y * .85 - width, tip, y, tip * .92, y + width, tip * .78, y * .78, tail, start + 3]);
       }
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 15; i++) {
+        const d = tail + (head - tail) * ((i * .073 + t * 3) % 1);
         ctx.fillStyle = i % 3 ? color : colors.white;
-        ctx.fillRect(reach * (.11 + (i * .079 + t * .82) % .89), (i % 6 - 2.5) * 24 + Math.sin(i * 8) * 14, 12 + i % 4 * 8, 4);
+        ctx.fillRect(d, d * (.09 + .3 * Math.sin(i * 8)), 9 + i % 4 * 6, 3);
       }
       break;
+    }
     case "chirp":
       for (let i = 0; i < 3; i++) {
         const p = i * .15 + t * .7;
@@ -1040,12 +1049,19 @@ function drawCharge(actor) {
   if (!action || action.fired || action.move.kind === "punch" || action.move.kind === "air-punch" || kickKinds.has(action.move.kind)) return;
   const { move, face } = action;
   const progress = action.elapsed / move.wait;
-  const [, , emitterX, emitterY] = poseDetails[actor.id][move.kind];
+  const [, , emitterX, emitterY] = poseDetails[actor.id][move.kind === "wind" ? "wind-inhale" : move.kind];
   const x = actor.x + face * emitterX;
   const y = ground - actor.y - emitterY;
   ctx.save();
   ctx.globalAlpha = .38 + progress * .60;
-  if (move.kind === "hook") {
+  if (move.kind === "wind") {
+    ctx.translate(x, y);
+    ctx.scale(face, 1);
+    for (let i = -2; i <= 2; i++) {
+      const d = 35 + (1 - progress) * (76 + i * i * 7);
+      polygon(move.color, [d, i * d * .19, d + 29, i * (d + 29) * .19 - 2, d + 29, i * (d + 29) * .19 + 2]);
+    }
+  } else if (move.kind === "hook") {
     ctx.translate(x, y);
     ctx.scale(face, 1);
     drawChain((move.range - emitterX) * progress ** 2, 0, move.color);
@@ -1056,6 +1072,31 @@ function drawCharge(actor) {
       glint(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, 6 + progress * 7, move.color);
     }
     glint(x, y, 17 * progress, colors.white);
+  }
+  ctx.restore();
+}
+
+function drawPuffedCheeks(image, action, left, height) {
+  const { wait, duration } = action.move;
+  const air = action.fired ? 1 - progress(action.elapsed, wait, duration) : progress(action.elapsed, 0, wait);
+  ctx.save();
+  ctx.translate(left, -height);
+  ctx.scale(height / image.naturalHeight, height / image.naturalHeight);
+  function cheek(x, y, rx, ry, dx, dy) {
+    const scale = 1 + .56 * air;
+    ctx.save();
+    ctx.translate(x + dx * air, y + dy * air);
+    ctx.scale(scale, scale);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, 2 * Math.PI);
+    ctx.clip();
+    ctx.drawImage(image, -x, -y);
+    ctx.restore();
+  }
+  if (action.fired) cheek(250, 65, 27, 24, -14, 11);
+  else {
+    cheek(146, 57, 14, 16, 5, 6);
+    cheek(112, 56, 20, 18, -6, 8);
   }
   ctx.restore();
 }
@@ -1071,7 +1112,10 @@ function drawFighter(actor) {
   if (forced) {
     ({ name: poseName, image: frame } = forced);
   } else if (!down) {
-    if (action?.move.kind === "cane" && !action.fired) {
+    if (action?.move.kind === "wind" && !action.fired) {
+      poseName = "wind-inhale";
+      frame = windSprites[0];
+    } else if (action?.move.kind === "cane" && !action.fired) {
       poseName = "cane-windup";
       frame = attackSprites[actor.id][poseName];
     } else if (action && action.elapsed >= action.move.wait * .30) {
@@ -1083,15 +1127,17 @@ function drawFighter(actor) {
     } else if (actor.propThrow > 0) {
       poseName = "punch";
       frame = attackSprites[actor.id].punch;
-    } else if ((!actor.y && (actor.walking || (actor.id === 7 && Math.abs(actor.vx) > 65))) || (actor.id >= 2 && actor.y > 0 && !actor.hurt)) {
-      poseName = actor.y ? "walk-2" : walkCycle[Math.floor(actor.stride * walkCycle.length)];
+    } else if (!actor.y && !actor.landing && (actor.walking || (actor.id === 7 && Math.abs(actor.vx) > 65))) {
+      poseName = walkCycle[Math.floor(actor.stride * walkCycle.length)];
       frame = locomotion[actor.id][poseName];
     }
   }
   const customPose = frame?.complete && frame.naturalWidth;
   const image = customPose ? frame : sprites[actor.id];
   const pose = action ? Math.sin(Math.PI * action.elapsed / action.move.duration) : 0;
-  const idle = Math.sin(clock * 5 + actor.index * 1.7);
+  const jumping = !down && !forced && !frame && !actor.hurt && !actor.stun &&
+    !actor.slide && grapple?.target !== actor && (actor.y > 0 || actor.landing > 0);
+  const idle = jumping ? 0 : Math.sin(clock * 5 + actor.index * 1.7);
   const bob = reduceMotion.matches || customPose ? 0 : idle * 2;
   ctx.save();
   ctx.fillStyle = "#0306099c";
@@ -1106,7 +1152,8 @@ function drawFighter(actor) {
     ctx.stroke();
   }
   const poseX = down ? clamp(actor.x, wall + 133, arenaWidth - wall - 133) : actor.x;
-  ctx.translate(poseX + actor.face * 7 * pose, ground - actor.y - bob);
+  const lean = poseName === "wind" ? 1 : pose;
+  ctx.translate(poseX + actor.face * 7 * lean, ground - actor.y - bob);
   ctx.scale(actor.face, 1);
   if (down) {
     ctx.translate(0, -12);
@@ -1115,16 +1162,20 @@ function drawFighter(actor) {
     ctx.rotate(lossPose ? lossPose.tilt : grapple?.target === actor ? grapple.tilt : actor.hurt && !actor.guard ? -.10 : 0);
     if (!customPose) ctx.scale(1, actor.guard ? .87 : 1 + .012 * idle);
   }
+  if (jumping && !reduceMotion.matches) animateJump(actor);
   if (actor.id === 9 && duoSheet.naturalWidth) {
     if (actor.flash) ctx.filter = "brightness(1.6)";
-    drawDuoBody(actor, poseName);
+    if (!jumping || !drawJumpPose(actor)) drawDuoBody(actor, poseName);
   } else if (image.complete && image.naturalWidth) {
     const [offset, height] = customPose ? forced?.size ?? poseDetails[actor.id][poseName] : [.5, definition.height];
     const width = height * image.naturalWidth / image.naturalHeight;
     if (actor.flash) ctx.filter = "brightness(1.6)";
     else if (actor.poison) ctx.filter = "sepia(.44) hue-rotate(34deg)";
     else if (actor.buff) ctx.filter = "brightness(1.11) saturate(1.22)";
-    ctx.drawImage(image, -width * offset, -height, width, height);
+    if (!jumping || !drawJumpPose(actor)) ctx.drawImage(image, -width * offset, -height, width, height);
+    if (customPose && (poseName === "wind" || poseName === "wind-inhale")) {
+      drawPuffedCheeks(image, action, -width * offset, height);
+    }
     ctx.filter = "none";
   }
   if (actor.guard && actor.id === 2) drawPhoneLight();
@@ -1220,6 +1271,12 @@ function updateCamera(dt) {
 }
 
 function drawScene() {
+  const arenaIndex = state === "demo" ? menuArenaOrder[menuArenaSlot] : selectedArena;
+  const resolution = arenas[arenaIndex].fullResolution ? 1 : .4;
+  if (canvas.width !== viewWidth * resolution) {
+    canvas.width = viewWidth * resolution;
+    canvas.height = viewHeight * resolution;
+  }
   ctx.setTransform(canvas.width / viewWidth, 0, 0, canvas.height / viewHeight, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = "#111e25";
@@ -1230,7 +1287,7 @@ function drawScene() {
   ctx.translate(viewWidth / 2, camera.groundY);
   ctx.scale(camera.zoom, camera.zoom);
   ctx.translate(-camera.x, -ground);
-  drawArena(state === "demo" ? menuArenaOrder[menuArenaSlot] : selectedArena);
+  drawArena(arenaIndex);
   ctx.translate(shakeX, shakeY);
   if (arenaPropsEnabled && state !== "demo") drawArenaProps();
   if (!fatality) drawDuoLayer(false);

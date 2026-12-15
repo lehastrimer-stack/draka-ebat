@@ -53,7 +53,9 @@ function castVanekMove(actor, target, { move, face }) {
     return true;
   }
   const word = vanekWord();
-  add({ speed: 790, radius: 30, vy: 0, word });
+  // Выпускаем слово на уровне лица соперника, сохраняя высоту прыжка Ванька.
+  const wordHeight = Math.min(dy, fighters[target.id].height * .84);
+  add({ y: ground - actor.y - wordHeight, speed: 790, radius: 30, word });
   say(actor, word.toUpperCase() + "!");
   arcadeVocal([330, 494, 392, 587], .07);
   return true;
