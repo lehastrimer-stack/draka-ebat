@@ -66,7 +66,6 @@ const fighters = [
   },
   {
     name: "Лёха", asset: "lekha-retro", role: "Синтезатор и йогурт", color: "#d3a9ff", speed: 281, height: 292, hurtWidth: 57,
-    noFatality: true,
     moves: [
       { kind: "beat-salad", name: "Салат из битов", desc: "Играет на синтезаторе. Каждый удар бита наносит урон и отталкивает, мешая подойти", icon: "♫", range: 423, damage: 2.4, push: 250, wait: .28, duration: 2.46, cd: 7.3, color: "#cf8aff" },
       { kind: "beryl", name: "Взял берил и всех побрил", desc: "Приседает и выпускает очередь из пяти выстрелов через всю арену", icon: "»", damage: 3.2, push: 105, wait: .28, duration: .91, cd: 5.5, color: "#ffc86b" },

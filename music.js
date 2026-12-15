@@ -180,9 +180,9 @@ function synthScore(name) {
 function updateGameMusic() {
   if (!audio || audio.state !== "running") return;
   const game = screenView === "game";
-  const hush = game && (state === "paused" || state === "slot");
-  if (hush && activeScore) {
-    if (!scoreHushed) activeScore.gain.gain.setTargetAtTime(0, audio.currentTime, .036);
+  const hush = game && (state === "paused" || state === "slot" || (state === "fatality" && fatality?.hero === 6));
+  if (hush) {
+    if (activeScore && !scoreHushed) activeScore.gain.gain.setTargetAtTime(0, audio.currentTime, .036);
     scoreHushed = true;
     return;
   }

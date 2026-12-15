@@ -31,8 +31,12 @@ function startFatality(winner) {
   fatality = {
     winner, hero, loser: victim.id, face, wallX, readyX, t: 0,
     attackerX: attacker.x, attackerY: attacker.y, victimX: victim.x, victimY: victim.y,
-    duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, burgerFinisher.end, artemFinisher.end, 0, alexnetFinisher.end, vanekFinisher.end, duoFinish.end][hero],
+    duration: [windFinisher.end, gulpFinisher.end, taxiFinisher.end, bagFinisher.end, burgerFinisher.end, artemFinisher.end, lekhaFinish.end, alexnetFinisher.end, vanekFinisher.end, duoFinish.end][hero],
   };
+  if (hero === 6) {
+    const space = lekhaFinish.distance + 155;
+    fatality.readyX = clamp(attacker.x, face > 0 ? 295 : space, arenaWidth - (face > 0 ? space : 295));
+  }
   if (hero === 9) {
     fatality.solo = attacker.dimasHits >= 6;
     if (fatality.solo) fatality.duration = duoFinish.soloEnd;
@@ -81,12 +85,12 @@ function finisherLayout() {
   const x = mix(attackerX, readyX, approach);
   const y = ground - attackerY * (1 - approach);
   if (hero === 2 && !fatality.taxiCrash) return taxiDepartureLayout(x, y, victimX, mix(ground - victimY, ground, approach));
-  const waitingX = clamp(readyX + face * [245, 230, 465, 325, 280, 365, 0, 330, 300, 450][hero], wall, arenaWidth - wall);
+  const waitingX = clamp(readyX + face * [245, 230, 465, 325, 280, 365, lekhaFinish.distance, 330, 300, 450][hero], wall, arenaWidth - wall);
   const before = mix(victimX, waitingX, approach);
   const beforeY = ground - victimY * (1 - approach);
   if (hero === 9) return duoFinishLayout(x, y, before, beforeY);
   if (hero === 5) return artemFinisherLayout({ x, y, before, beforeY });
-  if (hero === 7 || hero === 8) return { x, y, targetX: before, targetY: beforeY };
+  if (hero === 6 || hero === 7 || hero === 8) return { x, y, targetX: before, targetY: beforeY };
   if (hero >= 2) return rosterFinisherLayout({ x, y, before, beforeY, waitingX, approach });
   if (hero === 0) {
     const fly = progress(t, windFinisher.launch, windFinisher.slam);
@@ -111,6 +115,7 @@ function fatalityFocus() {
   const { x, y, targetX, targetY } = layout;
   const { face, hero, t, wallX } = fatality;
   if (hero === 2) return taxiFocus(layout);
+  if (hero === 6) return [{ x: x - face * 214, y: 0 }, { x: targetX, y: 0 }];
   if (hero === 8) {
     const focus = vanekFatalityFocus(layout);
     if (focus) return focus;
@@ -136,6 +141,7 @@ function updateFatality(dt) {
   if (fatality.hero === 9) cueDuoFinish(crossed, layout);
   else if (fatality.hero === 8) cueVanekFatality(crossed, layout);
   else if (fatality.hero === 7) cueAlexnetFatality(crossed, layout);
+  else if (fatality.hero === 6) cueLekhaFinish(crossed, layout);
   else if (fatality.hero === 5) cueArtemFatality(crossed, layout);
   else if (fatality.hero >= 2) cueRosterFatality(crossed, layout);
   else if (fatality.hero === 0) {
@@ -478,6 +484,7 @@ function drawFatality() {
   const { t, face, hero, loser, wallX } = fatality;
   const layout = finisherLayout();
   if (hero === 9) return drawDuoFatality(layout);
+  if (hero === 6) return drawLekhaFinish(layout);
   if (hero === 7) {
     drawAlexnetFatality(layout);
     return;
