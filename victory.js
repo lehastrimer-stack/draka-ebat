@@ -6,13 +6,14 @@ const victorySprites = ["bashik", "goshan", null, "abdullin", "igor"].map((name)
   image.src = "assets/victory-" + name + ".png" + (name === "abdullin" ? "?v=7" : "");
   return image;
 });
-const victoryLengths = [3, 3.25, 0, 3.15, 3.35, 3.2];
+const victoryLengths = [3, 3.25, 0, 3.15, 3.35, 3.2, 0, 0, 0, 3.55];
 
 function updateVictory(dt) {
   const { hero, readyX, face } = fatality;
   const before = fatality.victoryTime;
   const t = fatality.victoryTime = Math.min(victoryLengths[hero], before + dt);
   const crossed = (cue) => before < cue && t >= cue;
+  if (hero === 9) cueDuoCelebration(crossed);
   if (hero === 0 && [.19, 1.03, 1.85].some(crossed)) {
     arcadeVocal([790, 1060, 930, 1350, 1130], .065);
     burst(readyX, ground - 12, "#ffd090", 11, 155);

@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Squad Pixel OT";
-  src: url("assets/SquadPixelOT-Regular.ttf") format("truetype");
+  src: url("assets/SquadPixelOT-Regular.ttf?v=2") format("truetype");
   font-style: normal;
   font-weight: 400;
   font-display: swap;

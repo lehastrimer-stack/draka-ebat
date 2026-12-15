@@ -87,7 +87,7 @@ function startDefeat(loser, overlay) {
 }
 
 function defeatPose(actor) {
-  if (defeat?.loser !== actor) return null;
+  if (actor.id === 9 || defeat?.loser !== actor) return null;
   const { pose, t } = defeat;
   if (pose === 10) return vanekDefeatPose(t);
   if (pose === 9) return { image: alexnetFall[t < .35 ? 0 : 1], size: [.45, t < .35 ? 211 : 166], tilt: 0 };
@@ -158,7 +158,7 @@ function updatePassives(dt) {
         });
         burst(x, ground - 172, "#ade772", 13, 109);
       }
-    } else if (actor.id === 7 || actor.id === 8) {
+    } else if (actor.id === 7 || actor.id === 8 || actor.id === 9) {
       continue;
     } else if (actor.id === 6) {
       updateLekhaPassive(actor);

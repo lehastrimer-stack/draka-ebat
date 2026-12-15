@@ -10,6 +10,7 @@ const dashArt = [
   { palette: { a: "#ba82fb", b: "#ffe2ff", c: "#704ba2" }, glyph: ["...b...", "...a.b.", ".b.a.a.", ".a.a.a.", "bababab", "ccccccc"] },
   { palette: { a: "#a6d9fc", b: "#ecf9ff", c: "#415d80" }, glyph: [".bbbb.", "bacacb", "bcaacb", "bacacb", "bcaacb", ".bbbb."] },
   { palette: { a: "#ff9cca", b: "#fff4eb", c: "#b665a7" }, glyph: ["...b..", "..bb..", ".bba..", "babac.", "baaac.", ".ccc.."] },
+  { palette: { a: "#ffa639", b: "#ffea96", c: "#833825" }, glyph: ["..bbbb.", ".baaabc", "baaabac", ".bbbaac", ".aaacc.", "..cc..."] },
 ];
 
 function spawnDashEffect(actor, direction) {

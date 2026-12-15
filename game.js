@@ -89,6 +89,7 @@ const fighters = [
       { kind: "words", name: "Сложное слово", desc: "Выкрикивает умное слово: урон и оглушение. Чаще всего «Канцероген» или «Эмульсия»", icon: "Аа", range: 560, damage: 9, push: 60, stun: 1.25, wait: .24, duration: .58, cd: 5.4, color: "#ffe27a" },
     ],
   },
+  duoFighter,
 ];
 const passiveLabels = [
   "На низком здоровье чёрная «Гранта» наносит 24 урона и оглушает на 0,25 с.",
@@ -100,13 +101,14 @@ const passiveLabels = [
   "На бис. При 25 HP или ниже один раз за раунд сразу перезаряжает все три приёма.",
   "Откат. При попадании кресло откатывается назад сильнее обычного.",
   "Весельчак. Оглушив соперника словом, ржёт и восстанавливает 4 HP.",
+  "После 1, 3 и 5 попаданий вторым приёмом Димас получает новые травмы. На шестом он погибает до конца раунда.",
 ];
-const punch = { kind: "punch", name: "Удар", range: 164, damage: 7, push: 180, wait: .10, duration: .30, color: colors.white };
-const airPunch = { kind: "air-punch", name: "Удар рукой в прыжке", range: 176, damage: 10, push: 250, wait: .11, duration: .36, color: "#ffd6a2" };
+const punch = { kind: "punch", staminaCost: 12, name: "Удар", range: 164, damage: 7, push: 180, wait: .10, duration: .30, color: colors.white };
+const airPunch = { kind: "air-punch", staminaCost: 16, name: "Удар рукой в прыжке", range: 176, damage: 10, push: 250, wait: .11, duration: .36, color: "#ffd6a2" };
 const kicks = {
-  standing: { kind: "kick", range: 187, damage: 10, push: 268, wait: .18, duration: .43, color: "#ffc271" },
-  air: { kind: "air-kick", range: 185, damage: 12, push: 365, wait: .13, duration: .41, color: "#b9e8ff" },
-  low: { kind: "low-kick", range: 183, damage: 9, push: 205, wait: .16, duration: .42, color: "#ffae91" },
+  standing: { kind: "kick", staminaCost: 18, range: 187, damage: 10, push: 268, wait: .18, duration: .43, color: "#ffc271" },
+  air: { kind: "air-kick", staminaCost: 20, range: 185, damage: 12, push: 365, wait: .13, duration: .41, color: "#b9e8ff" },
+  low: { kind: "low-kick", staminaCost: 16, range: 183, damage: 9, push: 205, wait: .16, duration: .42, color: "#ffae91" },
 };
 const kickKinds = new Set(Object.values(kicks).map(({ kind }) => kind));
 const effectTimes = {
@@ -125,7 +127,7 @@ const lastDirectionTap = new Map();
 const dashRequests = new Set();
 const touchPointers = new Map();
 function fighterImagePath(asset, pose = "", revision = "") {
-  const fighterArtRevision = { "alexnet-retro": "?v=23", "vanek-retro": "?v=24" }[asset] ?? revision;
+  const fighterArtRevision = { "alexnet-retro": "?v=23", "vanek-retro": "?v=24", "duo-retro": "?v=4" }[asset] ?? revision;
   const updatedPose = asset === "vanek-retro" && (pose.startsWith("walk-") || pose === "air-punch");
   return "assets/" + asset + (pose ? "-" + pose : "") + ".png" + (updatedPose ? "?v=25" : fighterArtRevision);
 }
@@ -138,6 +140,7 @@ const sprites = fighters.map(({ asset }) => {
 const attackSprites = fighters.map(({ asset, moves }, id) => Object.fromEntries(
   [punch, { kind: "punch-alt" }, airPunch, ...Object.values(kicks), ...moves,
     ...(id === 5 ? [{ kind: "cane-windup" }] : [])].map(({ kind }) => {
+    if (asset === duoFighter.asset) return [kind, duoSheet];
     const image = new Image();
     const revision = { punch: id === 5 ? "?v=7" : "?v=8", "punch-alt": "?v=8", "beat-salad": "?v=13" }[kind] ?? "";
     image.src = fighterImagePath(asset, kind, revision);
@@ -146,6 +149,7 @@ const attackSprites = fighters.map(({ asset, moves }, id) => Object.fromEntries(
 ));
 const locomotion = fighters.map(({ asset }) => Object.fromEntries(
   ["walk-1", "walk-2", "walk-3", "block"].map((pose) => {
+    if (asset === duoFighter.asset) return [pose, duoSheet];
     const image = new Image();
     image.src = fighterImagePath(asset, pose);
     return [pose, image];
@@ -179,10 +183,12 @@ const poseDetails = [
   { punch: [.333, 318, 90, 242], "punch-alt": [.351, 318, 82, 240], milk: [.481, 318, 14, 220], nemiroff: [.394, 318, 66, 283], words: [.371, 318, 30, 275],
     kick: [.394, 318, 90, 189], "air-kick": [.359, 318, 94, 111], "low-kick": [.37, 240, 103, 19],
     "walk-1": [.45, 320], "walk-2": [.55, 324], "walk-3": [.47, 320], block: [.482, 310] },
+  { punch: [.4,345,181,244], kick: [.4,345,192,185], "air-kick": [.4,304,139,32], "air-punch": [.4,273,139,77], "low-kick": [.4,245,183,36],
+    rider: [.4,345,-98,316], swing: [.4,345,-142,217], snacks: [.4,345,84,371] },
 ];
 poseDetails.forEach((poses) => {
   poses["punch-alt"] ??= poses.punch;
-  poses["air-punch"] = [.41, poses.punch[1] * .83, 73, 82];
+  poses["air-punch"] ??= [.41, poses.punch[1] * .83, 73, 82];
 });
 poseDetails[8]["air-punch"] = [.36, 265, 81, 95];
 // Кадры нарисованы в разном масштабе: без поправки боец заметно растёт или
@@ -198,6 +204,7 @@ const poseScaleFixes = [
   { block: .88 },
   {},
   {},
+  {},
 ];
 poseDetails.forEach((poses, id) => {
   for (const [pose, factor] of Object.entries(poseScaleFixes[id])) {
@@ -207,6 +214,7 @@ poseDetails.forEach((poses, id) => {
 });
 const walkCycle = ["walk-1", "walk-2", "walk-3", "walk-2"];
 const hud = ["left", "right"].map((side) => ({
+  stamina: byId(side + "-stamina"),
   hp: byId(side + "-hp"), role: byId(side + "-role"), wins: byId(side + "-wins"),
   name: byId(side + "-name"), shell: document.querySelector(".fighter-hud." + side),
 }));
@@ -245,8 +253,9 @@ function showOverlay(kicker, title, action) {
 
 function makeFighter(index, id = lineup[index]) {
   return {
+    ...(id === 9 ? { dimasHits: 0 } : {}),
     index, id, x: arenaWidth / 2 + (index ? 285 : -285), y: 0, vy: 0, vx: 0, face: index ? -1 : 1,
-    life: 100, hurt: 0, stun: 0, poison: 0, buff: 0, flash: 0, line: "", lineTime: 0,
+    life: 100, stamina: 100, staminaDelay: 0, staminaWarning: 0, hurt: 0, stun: 0, poison: 0, buff: 0, flash: 0, line: "", lineTime: 0,
     guard: false, blockstun: 0, walking: 0, stride: 0, action: null, flight: null, slide: null, recovery: 0,
     heldProp: null, propThrow: 0, punchHand: 0,
     passive: { used: false, timer: rand(5, 9), charge: 0, held: false }, cooldowns: [0, 0, 0], aiThink: .65, aiBlock: 0,
@@ -417,12 +426,38 @@ function syncControls() {
 function updateMoveCard(fighter, index) {
   moveCards[index]?.forEach((card, slot) => {
     const remaining = fighter.cooldowns[slot];
+    const unavailable = dimasBusy(fighter);
     const cooldown = Math.ceil(remaining);
-    card.classList.toggle("cooling", cooldown > 0);
+    card.classList.toggle("cooling", unavailable || cooldown > 0);
     card.style.setProperty("--charge", (1 - remaining / fighters[fighter.id].moves[slot].cd) * 100 + "%");
     const key = card.querySelector("kbd");
-    if (key) key.textContent = cooldown ? cooldown + " c" : key.dataset.key;
+    if (key) key.textContent = unavailable ? (fighter.dimasHits >= 6 ? "×" : "…") : cooldown ? cooldown + " c" : key.dataset.key;
   });
+}
+
+function updateStaminaBar(side, fighter, slot = 0, count = 1) {
+  const row = hud[side].stamina;
+  if (row.children.length !== count) {
+    row.replaceChildren();
+    for (let i = 0; i < count; i++) {
+      const meter = document.createElement("div");
+      meter.setAttribute("role", "meter");
+      meter.setAttribute("aria-valuemin", "0");
+      meter.setAttribute("aria-valuemax", "100");
+      meter.append(document.createElement("span"));
+      row.append(meter);
+    }
+  }
+  const meter = row.children[slot];
+  const remaining = fighter.life > 0 ? fighter.stamina ?? 100 : 0;
+  const label = "Стамина · " + fighters[fighter.id].name;
+  meter.setAttribute("aria-label", label);
+  meter.setAttribute("aria-valuenow", Math.floor(remaining));
+  meter.title = label + " · " + Math.floor(remaining) + "/100";
+  meter.firstElementChild.style.width = remaining + "%";
+  meter.classList.toggle("low", remaining < kicks.air.staminaCost);
+  meter.classList.toggle("empty", remaining < punch.staminaCost);
+  meter.classList.toggle("denied", fighter.staminaWarning > 0);
 }
 
 function updateHud() {
@@ -436,6 +471,7 @@ function updateHud() {
   ui.round.textContent = "РАУНД " + pad(round);
   team.forEach((fighter, index) => {
     const { hp, wins: markers } = hud[index];
+    updateStaminaBar(index, fighter);
     hp.firstElementChild.style.width = fighter.life + "%";
     hp.setAttribute("aria-valuenow", Math.round(fighter.life));
     hp.classList.toggle("poisoned", fighter.poison > 0);
@@ -508,8 +544,28 @@ function playMove(kind) {
   }
 }
 
+function recoverStamina(actor, dt) {
+  actor.staminaWarning = Math.max(0, actor.staminaWarning - dt);
+  const rest = Math.max(0, dt - actor.staminaDelay);
+  actor.staminaDelay = Math.max(0, actor.staminaDelay - dt);
+  if (!rest || actor.life <= 0 || actor.stamina >= 100) return;
+  // Recovery rises continuously from 6 to 30 points per second.
+  const rate = 6 + .24 * actor.stamina;
+  actor.stamina = Math.min(100, actor.stamina + rate * rest);
+}
+
 function startMove(actor, move, slot = -1) {
-  if (actor.action || actor.hurt || actor.stun || actor.guard || (slot >= 0 && actor.cooldowns[slot])) return false;
+  if (slot >= 0 && dimasBusy(actor)) return false;
+  if (actor.action || actor.hurt || actor.stun || (actor.guard && move !== kicks.low) || (slot >= 0 && actor.cooldowns[slot])) return false;
+  if (move.staminaCost) {
+    if (actor.stamina < move.staminaCost) {
+      actor.staminaWarning = .22;
+      return false;
+    }
+    actor.stamina -= move.staminaCost;
+    actor.staminaDelay = .55;
+    actor.staminaWarning = 0;
+  }
   if (slot >= 0) actor.cooldowns[slot] = move.cd;
   actor.action = { move, elapsed: 0, fired: false, face: actor.face };
   if (move === punch) {
@@ -536,6 +592,7 @@ function burst(x, y, color, count, force = 185) {
 
 function cast(actor, target, action) {
   const { move, face } = action;
+  if (castDuo(actor, target, action)) return;
   if (castAlexnetMove(actor, action) || castVanekMove(actor, target, action) || castLekhaMove(actor, target, action) || castArtemMove(actor, target, action) || castRosterMove(actor, target, action)) return;
   const dist = Math.abs(target.x - actor.x);
   const [, , emitterX, emitterY] = poseDetails[actor.id][action.alt ? "punch-alt" : move.kind];
@@ -646,15 +703,15 @@ function botInput(actor, target, dt, allowedMoves) {
   let kick = false;
   let interact = false;
   if (actor.aiThink <= 0) {
-    const options = fighters[actor.id].moves;
+    const options = dimasBusy(actor) ? [] : fighters[actor.id].moves;
     const readyMoves = options.map((move, index) => ({ move, index }))
       .filter(({ move, index }) => (!allowedMoves || allowedMoves.has(move.kind)) && actor.cooldowns[index] <= 0 &&
         (move.kind === "beer" ? !actor.buff && distance > 170 :
           move.kind === "carbonara" ? actor.life <= 80 && distance > 170 : distance < attackRange(move, target) - 12));
     if (target.action && distance < 390 && Math.random() < .28) actor.aiBlock = .38;
     else if (state === "fight" && (actor.heldProp ? distance < 745 : nearbyArenaProp(actor) && Math.random() < .28)) interact = true;
-    else if (distance < attackRange(punch, target) - 18 && Math.random() < .48) {
-      kick = Math.random() < .57;
+    else if (distance < attackRange(punch, target) - 18 && actor.stamina >= (actor.y ? airPunch : punch).staminaCost && Math.random() < .48) {
+      kick = actor.stamina >= (actor.y ? kicks.air : kicks.standing).staminaCost && Math.random() < .57;
       if (!kick) attack = 0;
     }
     else if (readyMoves.length) attack = readyMoves[Math.floor(Math.random() * readyMoves.length)].index + 1;
@@ -671,6 +728,7 @@ function faceOpponent(actor, target) {
 }
 
 function updateFighter(actor, target, control, dt) {
+  recoverStamina(actor, dt);
   for (const key of ["hurt", "stun", "buff", "flash", "lineTime", "blockstun", "recovery", "propThrow"]) actor[key] = Math.max(0, actor[key] - dt);
   if (actor.poison > 0) {
     damageFighter(actor, Math.min(dt, actor.poison) * 3);
@@ -702,10 +760,11 @@ function updateFighter(actor, target, control, dt) {
   }
   if (!usedProp && free && control.kick) {
     const kick = actor.guard ? kicks.low : actor.y || actor.vy ? kicks.air : kicks.standing;
-    actor.guard = false;
-    startMove(actor, kick);
-    actor.walking = 0;
-    if (kick === kicks.air) actor.vx += actor.face * 290;
+    if (startMove(actor, kick)) {
+      actor.guard = false;
+      actor.walking = 0;
+      if (kick === kicks.air) actor.vx += actor.face * 290;
+    }
   } else if (!usedProp && free && !actor.guard && control.attack >= 0) {
     const move = control.attack === 0 ? (actor.y || actor.vy ? airPunch : punch) : fighters[actor.id].moves[control.attack - 1];
     if (startMove(actor, move, control.attack - 1)) {
@@ -713,11 +772,13 @@ function updateFighter(actor, target, control, dt) {
       if (move === airPunch) actor.vx += actor.face * 175;
     }
   }
-  const slow = insideLekhaCloud(actor) ? .52 : 1;
+  const soda = inSoda(actor);
+  const slow = soda ? .45 : insideLekhaCloud(actor) ? .52 : 1;
   const speed = fighters[actor.id].speed * slow;
   actor.x = clamp(actor.x + (actor.walking * speed + actor.vx * slow) * dt, wall, arenaWidth - wall);
   const strideSpeed = actor.walking * speed || (actor.id === 7 ? actor.vx * slow : 0);
-  if (strideSpeed && !actor.y) actor.stride = (actor.stride + 1 + strideSpeed * actor.face * dt / 128) % 1;
+  const strideLength = actor.id === 9 ? 288 : 128;
+  if (strideSpeed && !actor.y) actor.stride = (actor.stride + 1 + strideSpeed * actor.face * dt / strideLength) % 1;
   actor.vx *= Math.exp(-4.8 * dt);
   if (actor.y > 0 || actor.vy > 0) {
     actor.y = Math.max(0, actor.y + actor.vy * dt);
@@ -776,6 +837,7 @@ function updateGame(dt) {
   if (!grapple) updateProjectiles(dt);
   updateArtemStrikes(dt);
   updateLekhaFields(dt);
+  updateDuos(dt);
   updateHud();
   const finishingMotion = team.some((actor) => (actor.life <= 0 && actor.slide) || (actor.life > 0 && actor.flight?.move.kind === "chair-ram"));
   if (!grapple && !finishingMotion && (time <= 0 || a.life <= 0 || b.life <= 0)) finishRound();
@@ -1053,7 +1115,10 @@ function drawFighter(actor) {
     ctx.rotate(lossPose ? lossPose.tilt : grapple?.target === actor ? grapple.tilt : actor.hurt && !actor.guard ? -.10 : 0);
     if (!customPose) ctx.scale(1, actor.guard ? .87 : 1 + .012 * idle);
   }
-  if (image.complete && image.naturalWidth) {
+  if (actor.id === 9 && duoSheet.naturalWidth) {
+    if (actor.flash) ctx.filter = "brightness(1.6)";
+    drawDuoBody(actor, poseName);
+  } else if (image.complete && image.naturalWidth) {
     const [offset, height] = customPose ? forced?.size ?? poseDetails[actor.id][poseName] : [.5, definition.height];
     const width = height * image.naturalWidth / image.naturalHeight;
     if (actor.flash) ctx.filter = "brightness(1.6)";
@@ -1068,7 +1133,7 @@ function drawFighter(actor) {
   if (actor.stun) {
     for (let i = 0; i < 3; i++) {
       const angle = clock * 6 + i * Math.PI * 2 / 3;
-      glint(actor.x + Math.cos(angle) * 45, ground - actor.y - definition.height + Math.sin(angle) * 12 - 9, 12, colors.gold);
+      glint(actor.x + Math.cos(angle) * 45, ground - actor.y - (hasRider(actor) ? duoHeight : definition.height) + Math.sin(angle) * 12 - 9, 12, colors.gold);
     }
   }
   if (actor.poison) {
@@ -1090,14 +1155,17 @@ function updateSpeech() {
   team.forEach((actor, index) => {
     const bubble = speechBubbles[index];
     if (!bubble) return;
-    const scale = squad ? squadLaneScale(actor.lane) : 1;
-    const lift = squad ? squadLaneY(actor.lane) - ground : 0;
+    const rider = actor.dimas && actor.line.startsWith("Димас:") ? actor.dimas : null;
+    const lane = rider?.lane ?? actor.lane;
+    const scale = squad ? squadLaneScale(lane) : 1;
+    const lift = squad ? squadLaneY(lane) - ground : 0;
     bubble.hidden = !active || !actor.lineTime || (actor.life <= 0 && defeat?.loser !== actor);
     if (bubble.hidden) return;
     if (bubble.textContent !== actor.line) bubble.textContent = actor.line;
-    const x = 50 + (actor.x + actor.face * 34 * scale - camera.x) * camera.zoom / viewWidth * 100;
-    const height = defeatPose(actor)?.size[1] ?? fighters[actor.id].height;
-    const headY = camera.groundY + (lift - (actor.y + height) * scale) * camera.zoom;
+    const x = 50 + ((rider?.x ?? actor.x) + actor.face * 34 * scale - camera.x) * camera.zoom / viewWidth * 100;
+    const height = hasRider(actor) ? duoHeight : defeatPose(actor)?.size[1] ?? fighters[actor.id].height;
+    const speakerY = rider ? rider.y + (rider.phase === "return" ? 148 : 75) : actor.y + height;
+    const headY = camera.groundY + (lift - speakerY * scale) * camera.zoom;
     const y = defeat?.loser === actor && actor.id === 3 ? Math.max(53, headY - 29) :
       headY < 106 ? Math.max(headY + 46, 96) : headY - 19;
     const margin = (bubble.offsetWidth / 2 + 7) / canvas.clientWidth * 100;
@@ -1134,7 +1202,9 @@ function updateCamera(dt) {
   const minZoom = viewWidth / arenaWidth;
   const fit = clamp(viewWidth / (span + 224), minZoom, 1);
   const maxZoom = fatality?.taxiCrash ? 1 - .18 * Math.sin(progress(fatality.t, taxiFinisher.hit - .13, taxiFinisher.hit + .68) * Math.PI) : 1;
-  const desiredZoom = clamp(viewWidth / (span + 520), minZoom, maxZoom);
+  const riderVisible = fatality ? fatality.hero === 9 && !fatality.solo :
+    focus.some(actor => actor.id === 9 && actor.dimasHits < 6);
+  const desiredZoom = clamp(viewWidth / (span + 520), minZoom, riderVisible ? .79 : maxZoom);
   const zoomSpeed = desiredZoom < camera.zoom ? 9 : 3.8;
   camera.zoom = Math.min(fit, camera.zoom + (desiredZoom - camera.zoom) * (1 - Math.exp(-zoomSpeed * dt)));
   const half = viewWidth / (2 * camera.zoom);
@@ -1144,7 +1214,8 @@ function updateCamera(dt) {
   const desiredX = (left + right) / 2;
   camera.x = clamp(camera.x + (desiredX - camera.x) * (1 - Math.exp(-8 * dt)), minX, Math.max(minX, maxX));
   const jump = Math.max(...focus.map(({ y }) => y));
-  const desiredGround = ground - (1 - camera.zoom) * 37 + jump * camera.zoom * .31;
+  const headroom = riderVisible ? 40 : 0;
+  const desiredGround = ground + headroom - (1 - camera.zoom) * 37 + jump * camera.zoom * .31;
   camera.groundY += (desiredGround - camera.groundY) * (1 - Math.exp(-6 * dt));
 }
 
@@ -1162,6 +1233,7 @@ function drawScene() {
   drawArena(state === "demo" ? menuArenaOrder[menuArenaSlot] : selectedArena);
   ctx.translate(shakeX, shakeY);
   if (arenaPropsEnabled && state !== "demo") drawArenaProps();
+  if (!fatality) drawDuoLayer(false);
   if (state === "demo") drawMenuBattle();
   else if (fatality) drawFatality();
   else if (squad) drawSquadBattle();
@@ -1173,6 +1245,7 @@ function drawScene() {
     drawRosterCombat();
     drawRoundEffects();
   }
+  if (!fatality) drawDuoLayer(true);
   if (state !== "demo" && !squad) particles.forEach((p) => {
     ctx.globalAlpha = p.life / p.max;
     ctx.fillStyle = p.color;
@@ -1347,6 +1420,9 @@ function frame(timestamp) {
   if (!isOnlineGuest()) {
     if (state !== "paused" && state !== "slot") clock += dt;
     updateGame(dt);
+    if (state === "roundEnd" || state === "matchEnd" || state === "kings") {
+      for (const actor of team) if (actor.dimas?.phase === "fallen") updateDimas(actor, dt);
+    }
     if (state === "fatality" && !document.hidden && !selection.open) updateFatality(dt);
     if (!document.hidden && !selection.open) {
       if (state === "slot") updateSlot(dt);

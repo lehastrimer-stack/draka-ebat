@@ -398,8 +398,8 @@ function renderSquadRoom(session) {
     if (!slot) return '<li class="squad-slot is-empty"><span>' + label + "</span><b>Свободно</b></li>";
     const fighter = fighters[slot.fighter];
     const ready = index === 0 ? "создатель" : slot.ready ? "готов" : "выбирает";
-    return '<li class="squad-slot' + (slot.ready ? " is-ready" : "") + '" style="--pick-accent:' + fighter.color + '"><img src="assets/' +
-      fighter.asset + '-portrait.png" alt=""><span>' + label + "</span><b>" + fighter.name + "</b><small>" + ready + "</small></li>";
+    return '<li class="squad-slot' + (slot.ready ? " is-ready" : "") + '" style="--pick-accent:' + fighter.color + '"><img src="' +
+      fighterImagePath(fighter.asset, "portrait") + '" alt=""><span>' + label + "</span><b>" + fighter.name + "</b><small>" + ready + "</small></li>";
   }).join("");
   const locked = !host && session.ready;
   byId("squad-roster").querySelectorAll("button").forEach((button, id) => {

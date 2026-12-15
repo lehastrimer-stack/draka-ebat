@@ -5,29 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10081e">
   <title>Драка ебать</title>
-  <link rel="stylesheet" href="style.css?v=7">
-  <link rel="stylesheet" href="arcade.css?v=26">
-  <script defer src="dash-effects.js?v=26"></script>
+  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="arcade.css?v=27">
+  <script defer src="dash-effects.js?v=27"></script>
   <script defer src="alexnet.js?v=23"></script>
+  <script defer src="duo.js?v=11"></script>
+  <script defer src="duo-fatality.js?v=1"></script>
   <script defer src="vanek.js?v=25"></script>
   <script defer src="lekha.js?v=26"></script>
   <script defer src="artem.js?v=8"></script>
-  <script defer src="victory.js?v=7"></script>
-  <script defer src="fatality.js?v=21"></script>
+  <script defer src="victory.js?v=8"></script>
+  <script defer src="fatality.js?v=22"></script>
   <script defer src="roster-moves.js?v=25"></script>
   <script defer src="roster-fatality.js?v=18"></script>
-  <script defer src="round-effects.js?v=22"></script>
+  <script defer src="round-effects.js?v=27"></script>
   <script defer src="locations.js?v=18"></script>
   <script defer src="arena-props.js?v=8"></script>
-  <script defer src="selection.js?v=26"></script>
+  <script defer src="selection.js?v=27"></script>
   <script defer src="menu-beats.js"></script>
   <script defer src="music.js?v=8"></script>
   <script defer src="menu.js?v=22"></script>
   <script defer src="assets/peerjs-1.5.5.min.js"></script>
   <script defer src="online.js?v=22"></script>
-  <script defer src="squad.js?v=26"></script>
-  <script defer src="squad-online.js?v=26"></script>
-  <script defer src="game.js?v=26"></script>
+  <script defer src="squad.js?v=30"></script>
+  <script defer src="squad-online.js?v=27"></script>
+  <script defer src="game.js?v=33"></script>
 </head>
 <body>
   <header class="topbar" id="game-topbar" hidden>
@@ -72,6 +74,7 @@
           <div class="vitals">
             <div class="name"><b id="left-name">БАШИК</b> <span id="left-role">P1</span></div>
             <div class="health" id="left-hp" role="progressbar" aria-label="Здоровье Башика" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+            <div class="stamina" id="left-stamina"></div>
             <div class="wins" id="left-wins" aria-label="Победы Башика"><i></i><i></i></div>
           </div>
         </div>
@@ -81,6 +84,7 @@
           <div class="vitals">
             <div class="name"><b id="right-name">ГОШАН</b> <span id="right-role">БОТ</span></div>
             <div class="health" id="right-hp" role="progressbar" aria-label="Здоровье Гошана" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+            <div class="stamina" id="right-stamina"></div>
             <div class="wins" id="right-wins" aria-label="Победы Гошана"><i></i><i></i></div>
           </div>
         </div>

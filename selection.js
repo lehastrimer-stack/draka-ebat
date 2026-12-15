@@ -12,6 +12,7 @@ const fighterTaunts = [
   { lines: ["Сейчас басом сдует. Держись!", "Не стой перед синтом, гений."], notes: [104, 132, 95, 173], wave: "triangle" },
   { lines: ["Э-э… отойди с дороги!", "Кх… колёса не трогай."], notes: [410, 188, 284], wave: "sawtooth" },
   { lines: ["Эмульсия! Чё, сложно?", "Молочка хочешь, умник?"], notes: [396, 528, 668, 447], wave: "square" },
+  { lines: ["Димас, держись!", "Сухарики будешь?"], notes: [156, 233, 622], wave: "triangle" },
 ];
 
 function bindFighterTaunts(roster) {

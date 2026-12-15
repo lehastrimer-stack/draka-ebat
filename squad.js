@@ -181,7 +181,7 @@ function moveSquadLane(actor, control, dt) {
   const busy = actor.action || actor.hurt || actor.stun || actor.guard || actor.flight || actor.slide ||
     grapple?.actor === actor || grapple?.target === actor;
   if (!control.depth || busy || actor.life <= 0) return false;
-  const lane = clamp(actor.lane + control.depth * squadLaneSpeed * dt, 0, squadLaneMax);
+  const lane = clamp(actor.lane + control.depth * squadLaneSpeed * dt * (inSoda(actor) ? .45 : 1), 0, squadLaneMax);
   const moved = lane !== actor.lane;
   actor.lane = lane;
   return moved;
@@ -245,7 +245,7 @@ function updateSquad(dt) {
       tagSquadLane(actor.lane, () => updateFighter(actor, flightTarget, control, dt));
       if (stepping && !actor.walking && !actor.y) {
         actor.walking = actor.face;
-        actor.stride = (actor.stride + dt * 2.3) % 1;
+        actor.stride = (actor.stride + dt * (actor.id === 9 ? .9 : 2.3)) % 1;
       }
     }
     const living = team.filter(({ life }) => life > 0);
@@ -270,6 +270,7 @@ function updateSquad(dt) {
       if (actor.life > 0) tagSquadLane(actor.lane, () => cast(actor, squadStrikeTarget(actor), action));
     }
     if (!grapple) updateSquadProjectiles(dt);
+    updateDuos(dt);
     updateArtemStrikes(dt);
     updateLekhaFields(dt);
   }
@@ -369,7 +370,7 @@ function onSquadLane(x, lane, draw) {
 }
 
 function drawSquadTag(actor) {
-  const top = ground - actor.y - fighters[actor.id].height - 38;
+  const top = ground - actor.y - (hasRider(actor) ? duoHeight : fighters[actor.id].height) - 38;
   const local = squadLocalKeys(actor);
   const color = actor.side ? "#ff8a8a" : "#87ffe1";
   ctx.save();
@@ -385,6 +386,10 @@ function drawSquadTag(actor) {
   ctx.fillRect(actor.x - 40, top + 7, 80, 10);
   ctx.fillStyle = color;
   ctx.fillRect(actor.x - 38, top + 9, 76 * clamp(actor.life / 100, 0, 1), 6);
+  ctx.fillStyle = "#140a1e";
+  ctx.fillRect(actor.x - 40, top + 17, 80, 6);
+  ctx.fillStyle = actor.stamina < punch.staminaCost ? "#ff586a" : "#ffd257";
+  ctx.fillRect(actor.x - 38, top + 17, 76 * (actor.stamina ?? 100) / 100, 4);
   ctx.restore();
 }
 
@@ -435,7 +440,7 @@ function drawSquadBattle() {
   for (const actor of byLane) {
     if (actor.life <= 0) continue;
     onSquadLane(actor.x, actor.lane, () => {
-      if (state === "kings" && actor.side === 0) drawCrown(actor.x, ground - actor.y - fighters[actor.id].height - 8 + Math.sin(clock * 4) * 5);
+      if (state === "kings" && actor.side === 0) drawCrown(actor.x, ground - actor.y - (hasRider(actor) ? duoHeight : fighters[actor.id].height) - 8 + Math.sin(clock * 4) * 5);
       else if (state === "fight" || state === "paused" || state === "ready") drawSquadTag(actor);
     });
   }
@@ -485,6 +490,7 @@ function updateSquadHud() {
   squadSides().forEach((members, side) => {
     if (!members.length) return;
     const { hp, wins: markers } = hud[side];
+    members.forEach((fighter, slot) => updateStaminaBar(side, fighter, slot, members.length));
     const life = members.reduce((sum, actor) => sum + actor.life, 0) / members.length;
     hp.firstElementChild.style.width = life + "%";
     hp.setAttribute("aria-valuenow", Math.round(life));
